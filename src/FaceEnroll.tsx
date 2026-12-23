@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Check } from "lucide-react";
-import { detect, loadFaces } from "./face";
+import { detect, dist, loadFaces } from "./face";
 import { run, sb, uploadPhoto, errMsg, type Row } from "./lib";
 import { useAct } from "./ui";
 import { useAuth } from "./auth";
@@ -31,6 +31,7 @@ export default function FaceEnroll({ student, consentName, onDone }: { student: 
       while (!stop && ds.length < STEPS.length) {
         const f = await detect(ref.current!, 0.6); if (stop) return; const s = STEPS[ds.length], vw = ref.current!.videoWidth;
         if (!f.length) setMsg("Não estou vendo nenhum rosto. Procure um lugar claro."); else if (f.length > 1 && f[1].box.width > f[0].box.width * 0.5) setMsg("Deixe só uma pessoa na frente da câmera."); else if (f[0].box.width < vw * 0.14) setMsg("Chegue mais perto da câmera.");
+        else if (ds.length && dist(f[0].d, ds[0]) > 0.6) { setMsg("As três fotos precisam ser da mesma pessoa."); hold = 0; }
         else if (!s.ok(f[0].yaw, first)) { setMsg(s.t); hold = 0; } else if (++hold < 2 && ds.length === 0) setMsg("Isso, fique parado…");
         else { if (ds.length === 0) { const c = document.createElement("canvas"), b = f[0].box, z = Math.max(b.width, b.height) * 1.7; c.width = c.height = 480; c.getContext("2d")!.drawImage(ref.current!, b.x + b.width / 2 - z / 2, b.y + b.height / 2 - z / 2, z, z, 0, 0, 480, 480); front = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.88)); }
           if (ds.length === 1) first = f[0].yaw; ds.push(f[0].d); hold = 0; setN(ds.length); }

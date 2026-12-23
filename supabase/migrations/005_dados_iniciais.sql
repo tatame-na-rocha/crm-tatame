@@ -17,7 +17,7 @@ insert into public.settings(key, area, public, value) values
    'mensagem','Feliz aniversário, {nome}! Que Deus abençoe sua vida e que este novo ano seja de muito aprendizado dentro e fora do tatame. É uma alegria caminhar com você. Oss! {remetente} e toda a equipe {academia}')),
  ('aulas','avisos',false, jsonb_build_object('lembrar_aula',true,'canais_aula','["app"]'::jsonb,'msg_aula','{nome}, hoje tem aula da turma {turma} às {hora}. Esperamos você no tatame!',
    'lembrar_sem_aula',true,'canais_sem_aula','["app","email","whatsapp"]'::jsonb,'msg_sem_aula','{nome}, amanhã ({data}) não haverá aula da turma {turma}. Motivo: {motivo}.')),
- ('presenca','presenca',false,'{"limiar":0.5,"dias_risco":10}');
+ ('presenca','presenca',false,'{"limiar":0.45,"dias_risco":10}');
 
 with c as (insert into public.classes(name,min_age,max_age,color,description) values
    ('Kids',3,7,'#E4A93C','3 a 7 anos'),('Infantil',8,14,'#338CED','8 a 14 anos'),('Adulto',15,null,'#D9D4CB','A partir de 15 anos') returning id, name),

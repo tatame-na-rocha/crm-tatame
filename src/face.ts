@@ -12,6 +12,8 @@ export function loadFaces() {
 export type Face = { d: number[]; box: { x: number; y: number; width: number; height: number }; score: number; yaw: number };
 export async function detect(src: HTMLVideoElement | HTMLCanvasElement, min = 0.5): Promise<Face[]> {
   const f = api ?? (await loadFaces());
+  // congela o quadro: o cálculo tem várias etapas e o vídeo não pode andar entre elas
+  if (src instanceof HTMLVideoElement) { const c = document.createElement("canvas"); c.width = src.videoWidth; c.height = src.videoHeight; c.getContext("2d")!.drawImage(src, 0, 0); src = c; }
   const r = await f.detectAllFaces(src, new f.SsdMobilenetv1Options({ minConfidence: min, maxResults: 40 })).withFaceLandmarks().withFaceDescriptors();
   return r.map((x) => {
     // rotação aproximada: posição do nariz entre as laterais do rosto (0 = de frente)
@@ -21,11 +23,11 @@ export async function detect(src: HTMLVideoElement | HTMLCanvasElement, min = 0.
 }
 export type Known = { id: string; ds: number[][] };
 export type Match = { id: string | null; dist: number; sure: boolean };
-const dist = (a: number[], b: number[]) => { let s = 0; for (let i = 0; i < 128; i++) { const d = a[i] - b[i]; s += d * d; } return Math.sqrt(s); };
+export const dist = (a: number[], b: number[]) => { let s = 0; for (let i = 0; i < 128; i++) { const d = a[i] - b[i]; s += d * d; } return Math.sqrt(s); };
 /** compara com todos; só confirma se for parecido o bastante E claramente mais parecido que o segundo colocado */
 export function match(d: number[], known: Known[], limit: number): Match {
   let best: string | null = null, b = 9, second = 9;
   for (const k of known) { const v = Math.min(...k.ds.map((x) => dist(d, x))); if (v < b) { second = b; b = v; best = k.id; } else if (v < second) second = v; }
-  if (b > limit + 0.08) return { id: null, dist: b, sure: false };
+  if (b > limit + 0.1) return { id: null, dist: b, sure: false };
   return { id: best, dist: b, sure: b <= limit && second - b >= 0.05 };
 }

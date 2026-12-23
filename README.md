@@ -11,12 +11,13 @@ Envie **o conteúdo** da pasta `dist` para uma pasta do seu site (por exemplo `t
 ## 2. Ativar a conta do dono
 
 1. Abra o CRM e crie uma conta comum (tipo aluno).
-2. Na tela do aluno, toque em ativar conta do dono e digite o código de ativação que você recebeu.
+2. No menu, toque no seu nome (no celular: **Mais** e depois o seu nome). Em "Ativar como dono da academia", digite o código de ativação que você recebeu.
 3. O código vale uma única vez. A conta passa a ser de professor sênior e ninguém consegue rebaixá-la.
 
 ## 3. Configurar antes de usar
 
-- **Configurações:** chave Pix, dados da academia, mensagens automáticas.
+- **Financeiro > Pix e lembretes:** chave Pix, nome do recebedor e mensagens de cobrança.
+- **Configurações:** dados da academia e lembretes de aula.
 - **Financeiro:** planos e preços. Nada é cobrado antes de você criar os planos.
 - **Turmas:** confira professores e horários (vieram do seu site).
 - **Graduação:** os critérios de tempo e aulas são sugestões iniciais. Ajuste conforme a academia.
