@@ -26,16 +26,16 @@ function Espera({ acc, check, add, fix }: { acc: Row[]; check: () => Promise<voi
 }
 
 export function AlunoCtx({ children, onOpen }: { children: ReactNode; onOpen: (ok: boolean) => void }) {
-  const { user } = useAuth(); const [id, setId] = useState(localStorage.getItem("aluno") ?? ""); const [add, setAdd] = useState(false); const [fix, setFix] = useState("");
+  const { user } = useAuth(); const [id, setId] = useState(localStorage.getItem("aluno") ?? ""); const [add, setAdd] = useState(false); const [fix, setFix] = useState(""); const [casa, setCasa] = useState(false);
   const q = useQ(async () => { const acc = (await run(sb.rpc("my_access"))) as Row[]; const ids = acc.filter((x) => x.liberado).map((x) => x.student_id); const st = ids.length ? ((await run(sb.from("students").select("*,enrollments(class_id),faces(consent_by,consent_at)").in("id", ids).order("created_at"))) as Row[]) : []; return { acc, st }; }, [user.id]);
   const open = !!q.data?.st.length, wait = !!q.data?.acc.some((x) => !x.liberado && !x.recusado);
   useEffect(() => { onOpen(open); }, [open, onOpen]);
   useEffect(() => { if (!wait) return; const i = setInterval(q.reload, 30000); return () => clearInterval(i); }, [wait, q.reload]);
   const pick = (x: string) => { localStorage.setItem("aluno", x); setId(x); };
-  const novo = add && <Modal title="Adicionar aluno" onClose={() => setAdd(false)}><Cadastro embed onDone={async (n) => { await q.reload(); setAdd(false); if (n) setFix(n); }} /></Modal>;
-  return <Q q={q}>{({ acc, st: d }) => { if (!acc.length) return <Cadastro onDone={async () => { await q.reload(); }} />;
+  const novo = add && <Modal title="Adicionar aluno" onClose={() => setAdd(false)}><Cadastro embed onDone={async (n, c) => { setCasa(!!c); await q.reload(); setAdd(false); if (n) setFix(n); }} /></Modal>;
+  return <Q q={q}>{({ acc, st: d }) => { if (!acc.length) return <Cadastro onDone={async (_, c) => { setCasa(!!c); await q.reload(); }} />;
     const resp = user.role === "responsavel", ask = acc.find((x) => x.pendente && (x.student_id === fix || (!fix && !x.historico)));
-    const hist = { resp, onDone: async () => { await q.reload(); setFix(""); } };
+    const hist = { resp, casa, onDone: async () => { await q.reload(); setFix(""); } };
     if (!d.length && ask) return <Historico key={ask.student_id} acc={ask} {...hist} />;
     if (!d.length) return <><Espera acc={acc} check={q.reload} fix={setFix} add={resp ? () => setAdd(true) : undefined} />{novo}</>;
     const s = d.find((x) => x.id === id) ?? d[0], falta = acc.filter((x) => !x.liberado);
@@ -49,15 +49,15 @@ export function AlunoCtx({ children, onOpen }: { children: ReactNode; onOpen: (o
 }
 
 /** primeiro acesso: cadastro novo ou código de quem já foi cadastrado pela academia */
-function Cadastro({ onDone, embed }: { onDone: (id?: string) => Promise<void>; embed?: boolean }) {
-  const { user } = useAuth(); const resp = user.role === "responsavel"; const [mode, setMode] = useState(""); const [code, setCode] = useState(""); const { busy, act } = useAct(); const cl = useQ(() => run(sb.from("classes").select("id,name,min_age,max_age").eq("active", true).order("min_age")) as Promise<Row[]>);
+function Cadastro({ onDone, embed }: { onDone: (id?: string, casa?: boolean) => Promise<void>; embed?: boolean }) {
+  const { user } = useAuth(); const resp = user.role === "responsavel"; const [mode, setMode] = useState(""); const [ja, setJa] = useState(false); const [code, setCode] = useState(""); const { busy, act } = useAct(); const cl = useQ(() => run(sb.from("classes").select("id,name,min_age,max_age").eq("active", true).order("min_age")) as Promise<Row[]>);
   const [f, set] = useState<Row>(resp ? { guardian_name: user.full_name, guardian_phone: user.phone, guardian_email: user.email, class_id: "" } : { full_name: user.full_name, phone: user.phone, email: user.email, class_id: "" });
   const a = age(f.birth_date); const fit = (cl.data ?? []).filter((c) => a === null || ((c.min_age ?? 0) <= a && a <= (c.max_age ?? 200))); const cls = f.class_id || (a !== null && fit.length === 1 ? fit[0].id : "");
-  const pickMode = <div className="pick" style={{ maxWidth: 560 }}><button onClick={() => setMode("novo")}><b>{resp ? "Cadastrar um aluno novo" : "Fazer meu cadastro"}</b><small>{resp ? "Seu filho ou outro menor sob sua responsabilidade" : "Leva uns dois minutos"}</small></button><button onClick={() => setMode("cod")}><b>Tenho um código da academia</b><small>Para quem já treina e já está cadastrado</small></button></div>;
+  const pickMode = <div className="pick" style={{ maxWidth: 560 }}><button onClick={() => { setJa(true); setMode("novo"); }}><b>{resp ? "O aluno já treina na academia" : "Já sou aluno da academia"}</b><small>Informe a faixa, os graus e há quanto tempo treina aqui</small></button><button onClick={() => { setJa(false); setMode("novo"); }}><b>{resp ? "Cadastrar um aluno novo" : "Sou aluno novo"}</b><small>{resp ? "Seu filho ou outro menor sob sua responsabilidade" : "Nunca treinou ou vem de outra academia"}</small></button><button onClick={() => setMode("cod")}><b>Tenho um código da academia</b><small>Se a academia te passou um código</small></button></div>;
   return <>{!embed && <Head title={["aluno", "responsavel"].includes(user.role) ? `Bem-vindo, ${user.full_name.split(" ")[0] || "aluno"}` : "Minha ficha de aluno"} sub={resp ? "Vamos ligar sua conta ao aluno pelo qual você é responsável." : "Falta só completar seu cadastro de aluno."} />}
     {!mode && pickMode}
     {mode === "cod" && <form className="card col" style={{ maxWidth: 480 }} onSubmit={(e) => { e.preventDefault(); act(async () => { const r = await run(sb.rpc("link_student", { p_code: code })); if (r !== "ok") throw new Error(r as string); await onDone(); }, "Pedido enviado. Um professor vai autorizar sua conta."); }}><label className="f">Código<input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoCapitalize="characters" required style={{ letterSpacing: ".1em" }} /></label><div className="row"><button className="btn pri" disabled={busy}>Ligar conta</button><button type="button" className="btn ghost" onClick={() => setMode("")}>Voltar</button></div></form>}
-    {mode === "novo" && <form className="card col" style={{ maxWidth: 760 }} onSubmit={(e) => { e.preventDefault(); act(async () => { const id = (await run(sb.rpc("register_student", { p: { ...clean(f), class_id: cls } }))) as string; await onDone(id); }, "Cadastro salvo. Agora conte sobre a experiência no jiu-jitsu."); }}><StudentForm o={f} set={set} />{!!cl.data?.length && <><h3>Turma</h3><Sel o={{ class_id: cls }} set={(x) => set({ ...f, class_id: x.class_id })} k="class_id" label="Turma desejada" opts={[["", "Ainda não sei"], ...fit.map((c): [string, string] => [c.id, c.name])]} /></>}<div className="row"><button className="btn pri" disabled={busy}>Continuar</button><button type="button" className="btn ghost" onClick={() => setMode("")}>Voltar</button></div></form>}</>;
+    {mode === "novo" && <form className="card col" style={{ maxWidth: 760 }} onSubmit={(e) => { e.preventDefault(); act(async () => { const id = (await run(sb.rpc("register_student", { p: { ...clean(f), class_id: cls } }))) as string; await onDone(id, ja); }, "Cadastro salvo. Agora conte sobre a experiência no jiu-jitsu."); }}><StudentForm o={f} set={set} />{!!cl.data?.length && <><h3>Turma</h3><Sel o={{ class_id: cls }} set={(x) => set({ ...f, class_id: x.class_id })} k="class_id" label="Turma desejada" opts={[["", "Ainda não sei"], ...fit.map((c): [string, string] => [c.id, c.name])]} /></>}<div className="row"><button className="btn pri" disabled={busy}>Continuar</button><button type="button" className="btn ghost" onClick={() => setMode("")}>Voltar</button></div></form>}</>;
 }
 
 /** próximas aulas do aluno a partir da grade e do calendário */

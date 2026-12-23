@@ -14,17 +14,27 @@ Para publicar uma mudança: `npm ci`, `npm run build` e `node ferramentas/public
 
 1. Abra o CRM e crie uma conta comum (tipo aluno).
 2. No menu, toque no seu nome (no celular: **Mais** e depois o seu nome). Em "Ativar como dono da academia", digite o código de ativação que você recebeu.
-3. O código vale uma única vez. A conta passa a ser de professor sênior e ninguém consegue rebaixá-la.
+3. O código vale uma única vez. A conta passa a ser do proprietário, com acesso a tudo, e ninguém consegue rebaixá-la.
 
 ### Dono, professor ou funcionário que também treina
 
-A mesma conta serve para as duas coisas. No menu, **Minha área de aluno** abre a ficha de aluno (na primeira vez, o cadastro e a pergunta sobre a faixa) e **Voltar para a gestão** volta para a administração. A ficha passa por aprovação e aparece na lista, na presença, na graduação e nas cobranças como a de qualquer aluno.
+A mesma conta serve para as duas coisas. No topo do menu, **Sou aluno** abre a ficha de aluno (na primeira vez, o cadastro e a pergunta sobre a faixa) e **Gestão** volta para a administração. A ficha passa por aprovação e aparece na lista, na presença, na graduação e nas cobranças como a de qualquer aluno.
 
 ## Autorização das contas dos alunos
 
 A conta de aluno ou responsável só abre depois que um professor autoriza. Até lá, a pessoa vê apenas a tela "Aguardando autorização". Os pedidos ficam em **Alunos > Para aprovar**: aprovar a matrícula já libera a conta, e quem entrou com o código da academia aparece como "Conta para autorizar". Para tirar o acesso depois, abra o aluno, aba **Dados e acesso**, e toque em **Bloquear acesso**. Só professor e professor sênior autorizam.
 
 Logo depois do cadastro, a pessoa responde se já treinou jiu-jitsu: faixa, graus, data da última graduação, professor, academia de origem e, se quiser, a foto do certificado. Ao aprovar, o professor confirma ou corrige a faixa. Só a faixa conferida vai para a ficha e para o histórico.
+
+### Professor sênior, professores e administrativo
+
+Em **Acessos > Nova conta da equipe**, o proprietário cria o professor sênior. O professor sênior cria as contas de professor e de administrativo (quem cuida do financeiro). Para promover um aluno, abra a ficha dele, aba **Dados e acesso**, e toque em **Promover a professor**: ele continua com a ficha de aluno.
+
+Para a equipe, o proprietário aparece nas telas como um aluno comum. Só ele vê a marca de proprietário. O que ele altera nos dados da academia continua no registro de alterações com o nome dele.
+
+### Quem já treinava aqui antes do sistema
+
+No cadastro, a pessoa escolhe **Já sou aluno da academia** e informa faixa, graus, datas, desde quando treina e quantas aulas faz por semana. Na ficha do aluno, **Editar faixa, tempo e frequência** corrige tudo isso a qualquer momento. As aulas de antes do sistema são estimadas (semanas x aulas por semana), aparecem marcadas como estimadas e entram na conta da próxima graduação junto com as presenças registradas.
 
 ## 3. Configurar antes de usar
 
@@ -58,7 +68,7 @@ A pasta `site-ligado` é uma cópia do site atual com uma linha a mais no fim do
 |---|---|
 | Professor sênior | tudo, inclusive conceder acessos |
 | Professor | tudo, menos financeiro e salários |
-| Financeiro | vê tudo, altera só financeiro e salários |
+| Administrativo | vê tudo, altera só financeiro e salários |
 | Funcionário | alunos, presença, calendário, avisos, documentos e site |
 | Aluno adulto | só os próprios dados |
 | Responsável | só os alunos vinculados a ele |

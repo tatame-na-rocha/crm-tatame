@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation, Link } from "react-router-dom";
-import { ArrowLeftRight, Bell, Bot, Cake, CalendarDays, ChartColumn, FileSignature, Globe, House, KeyRound, LogOut, Medal, Menu, MessageSquare, ScanFace, Settings, UserRound, Users, UsersRound, Wallet, Banknote, CreditCard } from "lucide-react";
+import { Bell, Bot, Cake, CalendarDays, ChartColumn, FileSignature, Globe, House, KeyRound, LogOut, Medal, Menu, MessageSquare, ScanFace, Settings, UserRound, Users, UsersRound, Wallet, Banknote, CreditCard } from "lucide-react";
 import { useAuth, MyAccount } from "./auth";
 import { sb, fdt, run, useQ, ROLES } from "./lib";
 import { Avatar, Empty, Modal, Q } from "./ui";
@@ -30,13 +30,14 @@ export default function App() {
     : <AlunoCtx onOpen={setAberta}><Routes><Route path="/" element={<Inicio />} /><Route path="/meu/pagamentos" element={<Pagamentos />} /><Route path="/meu/documentos" element={<MeusDocs />} /><Route path="/meu/agenda" element={<Agenda />} /><Route path="/meu/perfil" element={<Perfil />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></AlunoCtx>;
   return <div className="app">
     <nav className={"side" + (open ? " open" : "")} aria-label="Menu principal"><Link to="/" className="brand"><img src="./logo.svg" alt="" /><b>Tatame<br /><i>na Rocha</i></b></Link>
+      {staff && <div className="modo" role="group" aria-label="Área"><button type="button" aria-pressed={team} onClick={() => team ? setOpen(false) : trocar()}>Gestão</button><button type="button" aria-pressed={!team} onClick={() => team ? trocar() : setOpen(false)}>Sou aluno</button></div>}
       {items.map((x, i) => (x ? <NavLink key={x[0]} to={x[0]} end={x[0] === "/"} className={({ isActive }) => "nav" + (isActive ? " on" : "")}>{(() => { const I = x[2]; return <I size={18} />; })()}{x[1]}</NavLink> : i > 0 && items[i - 1] && items[i + 1] ? <hr key={i} /> : null))}
-      <div style={{ flex: 1, minHeight: 18 }} />{staff && <a href="#" className="nav" onClick={(e) => { e.preventDefault(); trocar(); }}><ArrowLeftRight size={18} />{team ? "Minha área de aluno" : "Voltar para a gestão"}</a>}<a href="#" className="nav" onClick={(e) => { e.preventDefault(); setBell(true); }}><Bell size={18} />Notificações{unread > 0 && <span className="badge">{unread}</span>}</a>
-      <a href="#" className="nav" onClick={(e) => { e.preventDefault(); setMe(true); }}><Avatar name={user.full_name || user.email} size={24} /><span className="grow" style={{ overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.25 }}>{user.full_name || user.email}<small className="sub">{ROLES[user.role]}</small></span></a>
+      <div style={{ flex: 1, minHeight: 18 }} /><a href="#" className="nav" onClick={(e) => { e.preventDefault(); setBell(true); }}><Bell size={18} />Notificações{unread > 0 && <span className="badge">{unread}</span>}</a>
+      <a href="#" className="nav" onClick={(e) => { e.preventDefault(); setMe(true); }}><Avatar name={user.full_name || user.email} size={24} /><span className="grow" style={{ overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.25 }}>{user.full_name || user.email}<small className="sub">{user.is_owner ? "Proprietário" : ROLES[user.role]}</small></span></a>
       <a href="#" className="nav" onClick={(e) => { e.preventDefault(); sb.auth.signOut(); }}><LogOut size={18} />Sair</a></nav>
     <main key={loc.pathname}>{body}</main>
     <nav className="bar" aria-label="Atalhos">{quick.map(([to, l, I]) => <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => (isActive && !open ? "on" : "")}><I size={21} />{l.split(" ")[0]}</NavLink>)}<button className={open ? "on" : ""} onClick={() => setOpen(!open)} aria-expanded={open}><span style={{ position: "relative" }}><Menu size={21} />{unread > 0 && <i style={{ position: "absolute", right: -3, top: -2, width: 9, height: 9, borderRadius: 9, background: "var(--gold)" }} />}</span>Mais</button></nav>
-    {me && <Modal title="Minha conta" onClose={() => setMe(false)}><MyAccount onClose={() => setMe(false)} /></Modal>}
+    {me && <Modal title="Minha conta" onClose={() => setMe(false)}><MyAccount onClose={() => { setMe(false); setOpen(false); }} /></Modal>}
     {bell && <Modal title="Notificações" onClose={() => { setBell(false); if (unread) sb.rpc("read_notifications").then(nots.reload); }}><Q q={nots}>{(d) => d?.length ? <div className="list">{d.map((n) => <div className="li" key={n.id}><div className="grow"><b>{!n.read_at && <i className="lg-d" style={{ background: "var(--gold)", borderRadius: 9 }} />}{n.title}</b><small style={{ whiteSpace: "pre-line" }}>{n.body}</small><small style={{ color: "var(--dim)" }}>{fdt(n.created_at)}</small></div></div>)}</div> : <Empty>Nenhuma notificação por enquanto.</Empty>}</Q></Modal>}
   </div>;
 }

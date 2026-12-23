@@ -22,7 +22,7 @@ export const pl = (n: number, um: string, varios = um + "s") => `${n} ${n === 1 
 export const WD = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 export const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export const wa = (phone: string, text = "") => { let p = phone.replace(/\D/g, ""); if (p.length <= 11) p = "55" + p; return `https://wa.me/${p}${text ? "?text=" + encodeURIComponent(text) : ""}`; };
-export const ROLES: Record<string, string> = { senior: "Professor sênior", professor: "Professor", funcionario: "Funcionário", financeiro: "Financeiro", aluno: "Aluno", responsavel: "Responsável" };
+export const ROLES: Record<string, string> = { senior: "Professor sênior", professor: "Professor", funcionario: "Funcionário", financeiro: "Administrativo", aluno: "Aluno", responsavel: "Responsável" };
 export const METHODS = ["Pix", "Dinheiro", "Cartão de débito", "Cartão de crédito", "Transferência", "Boleto"];
 
 export const errMsg = (e: unknown): string => {
