@@ -23,15 +23,34 @@
   // o formulário do site guarda as escolhas só no JavaScript dele; aqui acompanhamos os mesmos cliques
   var form = document.querySelector("#formulario"); if (!form) return;
   var esc = { tipo: "exp", turma: "", dia: "" };
+
+  // campo de telefone: o site não tem; é criado aqui com o mesmo visual do campo do responsável
+  var tel = form.querySelector('[name="telefone"]'), mod = form.querySelector('label[data-if="resp"]');
+  function so(v) { var d = v.replace(/\D/g, ""); if (d.length > 11 && d.slice(0, 2) === "55") d = d.slice(2); return d.replace(/^0+/, "").slice(0, 11); }
+  function mascara(d) { if (!d) return ""; if (d.length < 3) return "(" + d; var m = d.length > 10 ? 7 : 6; return "(" + d.slice(0, 2) + ") " + d.slice(2, m) + (d.length > m ? "-" + d.slice(m) : ""); }
+  function valido(d) { return /^[1-9][1-9](9\d{8}|[2-5]\d{7})$/.test(d); }
+  if (!tel && mod) {
+    var cx = mod.cloneNode(true); cx.removeAttribute("data-if"); cx.hidden = false;
+    cx.querySelector("span").textContent = "WhatsApp com DDD";
+    tel = cx.querySelector("input"); tel.name = "telefone"; tel.type = "tel"; tel.value = ""; tel.placeholder = "(62) 99999-9999"; tel.setAttribute("inputmode", "tel"); tel.setAttribute("autocomplete", "tel-national");
+    tel.addEventListener("input", function (e) { var d = so(tel.value); if (e.inputType && e.inputType.indexOf("delete") === 0 && d.length < 3) { tel.value = d; return; } if (tel.selectionStart === tel.value.length || d.length > 9) { var fim = tel.selectionStart === tel.value.length, c = tel.selectionStart; tel.value = mascara(d); if (!fim) tel.setSelectionRange(c, c); } });
+    tel.addEventListener("blur", function () { tel.value = mascara(so(tel.value)); });
+    mod.parentNode.insertBefore(cx, mod.nextSibling);
+  }
   form.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest('button[type="button"]'); if (!b) return;
     if (b.hasAttribute("data-tipo")) esc.tipo = b.getAttribute("data-tipo"); else if (b.hasAttribute("data-turma")) esc.turma = b.getAttribute("data-turma");
     else if (b.hasAttribute("data-dia")) { var d = b.getAttribute("data-dia"); esc.dia = esc.dia === d ? "" : d; }
   }, true);
-  form.addEventListener("submit", function () {
+  form.addEventListener("submit", function (e) {
     function v(n) { var i = form.querySelector('[name="' + n + '"]'); return i ? i.value.trim() : ""; }
     var menor = esc.turma === "Kids" || esc.turma === "Infantil"; if (!esc.turma || !v("nome") || (menor && !v("resp"))) return; // o próprio site mostra o erro
+    var fone = so(v("telefone"));
+    if (tel && !valido(fone)) {
+      e.preventDefault(); e.stopImmediatePropagation(); // segura o envio até o número estar certo
+      var av = form.querySelector('[data-if="err"]'); if (av) { av.textContent = fone ? "Confira o telefone com DDD." : "Informe o seu WhatsApp com DDD."; av.hidden = false; } tel.focus(); return;
+    }
     track("formulario");
-    send("site_lead", { name: v("nome"), age: (v("idade").match(/\d+/) || [""])[0], guardian: menor ? v("resp") : "", phone: v("telefone"), interest: esc.tipo === "exp" ? "Aula experimental" : "Matrícula", class_name: esc.turma, day: esc.tipo === "exp" ? esc.dia : "" });
+    send("site_lead", { name: v("nome"), age: (v("idade").match(/\d+/) || [""])[0], guardian: menor ? v("resp") : "", phone: fone, interest: esc.tipo === "exp" ? "Aula experimental" : "Matrícula", class_name: esc.turma, day: esc.tipo === "exp" ? esc.dia : "" });
   }, true);
 })();
