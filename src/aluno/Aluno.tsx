@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import QR from "qrcode";
 import { CalendarClock, Check, Copy, FileSignature, Hourglass, ImageUp, LockKeyhole, Plus, ScanFace, Trash2, Wallet } from "lucide-react";
 import { useAuth } from "../auth";
@@ -30,6 +30,8 @@ export function AlunoCtx({ children, onOpen }: { children: ReactNode; onOpen: (o
   const q = useQ(async () => { const acc = (await run(sb.rpc("my_access"))) as Row[]; const ids = acc.filter((x) => x.liberado).map((x) => x.student_id); const st = ids.length ? ((await run(sb.from("students").select("*,enrollments(class_id),faces(consent_by,consent_at)").in("id", ids).order("created_at"))) as Row[]) : []; return { acc, st }; }, [user.id]);
   const open = !!q.data?.st.length, wait = !!q.data?.acc.some((x) => !x.liberado && !x.recusado);
   useEffect(() => { onOpen(open); }, [open, onOpen]);
+  // a cada aba, confere por trás se algo mudou, sem esconder a tela
+  const { pathname } = useLocation(), ant = useRef(pathname); useEffect(() => { if (ant.current !== pathname) { ant.current = pathname; q.reload(); } }, [pathname, q.reload]);
   useEffect(() => { if (!wait) return; const i = setInterval(q.reload, 30000); return () => clearInterval(i); }, [wait, q.reload]);
   const pick = (x: string) => { localStorage.setItem("aluno", x); setId(x); };
   const novo = add && <Modal title="Adicionar aluno" onClose={() => setAdd(false)}><Cadastro embed onDone={async (n, c) => { setCasa(!!c); await q.reload(); setAdd(false); if (n) setFix(n); }} /></Modal>;
