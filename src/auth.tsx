@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Eye, EyeOff } from "lucide-react";
-import { sb, run, call, errMsg, type Row } from "./lib";
-import { Field, Tel, useAct } from "./ui";
+import { sb, run, call, errMsg, loginEmail, useQ, type Row } from "./lib";
+import { Field, In, Q, Sel, Tel, useAct } from "./ui";
 import { checkTel } from "./tel";
 
 type Ctx = { user: Row; can: (area: string, act?: "view" | "edit") => boolean; staff: boolean; academy: Row; refresh: () => Promise<void> };
@@ -23,13 +23,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (err) return <main><div className="note warn row sp">{err}<button className="btn sm" onClick={load}>Tentar de novo</button><button className="btn sm" onClick={() => sb.auth.signOut()}>Sair</button></div></main>;
   if (!user) return <main><p className="load">Carregando…</p></main>;
   if (!user.active) return <main><div className="note warn">Esta conta está bloqueada. Fale com a academia.<div style={{ marginTop: 10 }}><button className="btn sm" onClick={() => sb.auth.signOut()}>Sair</button></div></div></main>;
+  if (user.must_complete) return <Completar onDone={load} />;
   return <C.Provider value={{ user, academy, staff: !["aluno", "responsavel"].includes(user.role), can: (a, x) => can(user, a, x), refresh: load }}>{children}</C.Provider>;
 }
 
 function Login() {
   const [mode, setMode] = useState<"in" | "up">("in"); const [f, set] = useState<Row>({ tipo: "aluno" }); const { busy, act } = useAct(); const [help, setHelp] = useState(false); const [ver, setVer] = useState(false);
   const go = (e: React.FormEvent) => { e.preventDefault(); act(async () => {
-    if (mode === "in") { const { error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.pw }); if (error) throw error; }
+    if (mode === "in") { const { error } = await sb.auth.signInWithPassword({ email: loginEmail(f.email), password: f.pw }); if (error) throw error; }
     else { if ((f.pw ?? "").length < 8) throw new Error("A senha precisa ter pelo menos 8 caracteres."); await call("usuarios", { action: "cadastro", email: f.email.trim(), password: f.pw, name: f.nome?.trim(), phone: f.tel, tipo: f.tipo }); const { error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.pw }); if (error) throw error; }
   }); };
   const swap = (m: "in" | "up") => { setMode(m); setHelp(false); };
@@ -38,12 +39,28 @@ function Login() {
       <div className="modo" role="group" aria-label="Entrar ou criar conta"><button type="button" aria-pressed={mode === "in"} onClick={() => swap("in")}>Entrar</button><button type="button" aria-pressed={mode === "up"} onClick={() => swap("up")}>Criar conta</button></div>
       {mode === "up" && <><div className="pick"><button type="button" className={f.tipo === "aluno" ? "on" : ""} aria-pressed={f.tipo === "aluno"} onClick={() => set({ ...f, tipo: "aluno" })}><b>Sou aluno</b><small>Tenho 18 anos ou mais</small></button><button type="button" className={f.tipo === "responsavel" ? "on" : ""} aria-pressed={f.tipo === "responsavel"} onClick={() => set({ ...f, tipo: "responsavel" })}><b>Sou responsável por aluno</b><small>Cuido da conta de um ou mais alunos menores de idade</small></button></div>
         <Field label="Seu nome completo"><input required minLength={3} autoComplete="name" value={f.nome ?? ""} onChange={(e) => set({ ...f, nome: e.target.value })} /></Field><Tel o={f} set={set} k="tel" label="Celular com DDD" required autoComplete="tel-national" /></>}
-      <Field label="E-mail"><input type="email" required autoComplete="email" value={f.email ?? ""} onChange={(e) => set({ ...f, email: e.target.value })} /></Field>
+      <Field label={mode === "in" ? "E-mail ou usuário" : "E-mail"}><input type={mode === "in" ? "text" : "email"} inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} required autoComplete={mode === "in" ? "username" : "email"} value={f.email ?? ""} onChange={(e) => set({ ...f, email: e.target.value })} /></Field>
       <div className="pw"><Field label="Senha" hint={mode === "up" ? "Pelo menos 8 caracteres" : undefined}><input type={ver ? "text" : "password"} required autoComplete={mode === "in" ? "current-password" : "new-password"} value={f.pw ?? ""} onChange={(e) => set({ ...f, pw: e.target.value })} /></Field><button type="button" aria-label={ver ? "Esconder" : "Mostrar"} aria-pressed={ver} onClick={() => setVer(!ver)}>{ver ? <EyeOff size={20} /> : <Eye size={20} />}</button></div>
       <button className="btn pri" type="submit" disabled={busy}>{busy ? "Aguarde…" : mode === "in" ? "Entrar" : "Criar minha conta"}</button>
       {mode === "in" && <button type="button" className="lk" aria-expanded={help} onClick={() => setHelp(!help)}>Esqueci a senha</button>}
       {help && <p className="note">Peça à academia para criar uma nova senha para você. Depois de entrar, você pode trocar em "Minha conta".</p>}
     </form></section></div>;
+}
+
+/** conta criada pela academia: só abre depois que a pessoa completa tudo */
+function Completar({ onDone }: { onDone: () => Promise<void> }) {
+  const q = useQ(() => run(sb.rpc("my_first_access")) as Promise<Row>); const [f, set] = useState<Row>({}); const { busy, act } = useAct();
+  useEffect(() => { if (q.data) set((x) => ({ name: q.data!.name, phone: q.data!.phone, birth_date: q.data!.birth_date, belt: q.data!.belt, ...x })); }, [q.data]);
+  const go = (e: React.FormEvent) => { e.preventDefault(); act(async () => {
+    if (f.password !== f.again) throw new Error("As duas senhas estão diferentes.");
+    const email = f.email.trim().toLowerCase(); await call("usuarios", { action: "completar", name: f.name, phone: f.phone, birth_date: f.birth_date, belt: f.belt, email, password: f.password });
+    const { error } = await sb.auth.signInWithPassword({ email, password: f.password }); if (error) throw error; await onDone();
+  }, "Cadastro completo. Bom trabalho!"); };
+  return <main className="espera"><Q q={q}>{(d) => <><h1>Complete seu cadastro</h1><p className="sub">Bem-vindo à equipe, {String(d.name).split(" ")[0]}. Preencha tudo para liberar a sua conta.</p>
+    <form className="card col" onSubmit={go}><h2>Seus dados</h2><In o={f} set={set} k="name" label="Nome completo" required autoComplete="name" /><Tel o={f} set={set} k="phone" label="Celular com DDD" required autoComplete="tel-national" /><In o={f} set={set} k="birth_date" label="Data de nascimento" type="date" required />
+      {d.teaches && <Sel o={f} set={set} k="belt" label="Sua faixa" required opts={[["", "Escolha"], ...d.belts.map((x: Row): [string, string] => [x.id, x.name])]} />}
+      <h2>Seu acesso</h2><p className="sub">Daqui para frente você entra com este e-mail e esta senha.</p><In o={f} set={set} k="email" label="Seu Gmail ou outro e-mail" type="email" required autoComplete="email" placeholder="nome@gmail.com" /><In o={f} set={set} k="password" label="Crie sua senha" type="password" required minLength={8} autoComplete="new-password" hint="Pelo menos 8 caracteres, diferente da provisória" /><In o={f} set={set} k="again" label="Repita a senha" type="password" required minLength={8} autoComplete="new-password" />
+      <button className="btn pri" disabled={busy}>{busy ? "Aguarde…" : "Salvar e entrar"}</button><button type="button" className="btn" onClick={() => sb.auth.signOut()}>Sair</button></form></>}</Q></main>;
 }
 
 export function MyAccount({ onClose }: { onClose?: () => void }) {

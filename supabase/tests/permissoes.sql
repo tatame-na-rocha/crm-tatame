@@ -139,6 +139,14 @@ select t.eq((select count(*)>0 from public.audit_log where entity='profiles' and
 select t.as('outro'); select t.eq((select count(*) from public.audit_log where entity='profiles' and entity_id=(select id::text from t.u where k='dono')),0::bigint,'professor sênior não vê a ativação do dono'); select t.eq((select count(*)>0 from public.audit_log where entity='profiles'),true,'mas vê o registro das outras contas');
 select t.as('dono'); select public.set_access((select id from t.u where k='outro'),'aluno','{}',true);
 
+-- primeiro acesso da equipe: nada abre antes de completar o cadastro
+reset role; update public.profiles set role='senior', must_complete=true where id=(select id from t.u where k='outro'); set role authenticated;
+select t.as('outro'); select t.eq(public.can('alunos'),false,'cadastro incompleto não tem permissão'); select t.eq((select count(*) from public.students),0::bigint,'cadastro incompleto não vê alunos'); select t.eq((select count(*) from public.profiles),1::bigint,'cadastro incompleto só vê a própria conta'); select t.eq(public.my_first_access()->>'role','senior','tela de primeiro acesso');
+select t.nega($$update public.profiles set must_complete=false$$,'pular o cadastro'); select t.nega($$select public.set_access((select id from t.u where k='mae'),'senior','{}',true)$$,'dar acesso com cadastro incompleto');
+reset role; update public.profiles set must_complete=false where id=(select id from t.u where k='outro'); set role authenticated;
+select t.as('outro'); select t.eq(public.can('alunos'),true,'depois de completar, abre'); select t.eq(public.my_first_access() is null,true,'primeiro acesso só aparece uma vez');
+select t.as('dono'); select public.set_access((select id from t.u where k='outro'),'aluno','{}',true);
+
 -- conta bloqueada
 select t.as('dono'); select public.set_access((select id from t.u where k='mae'),'responsavel','{}',false); select t.nega($$select public.set_access((select id from t.u where k='dono'),'aluno','{}',false)$$,'rebaixar o dono');
 select t.as('mae'); select t.eq((select count(*) from public.students),0::bigint,'conta bloqueada não vê nada');

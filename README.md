@@ -32,6 +32,8 @@ Em **Acessos > Nova conta da equipe**, o proprietário cria o professor sênior.
 
 Para a equipe, o proprietário aparece nas telas como um aluno comum. Só ele vê a marca de proprietário. O que ele altera nos dados da academia continua no registro de alterações com o nome dele.
 
+A pessoa pode entrar com um usuário simples e a senha provisória. No primeiro acesso ela é obrigada a informar nome completo, celular, nascimento, faixa, e-mail e uma senha nova. Até lá, o banco não mostra nada para essa conta.
+
 ### Quem já treinava aqui antes do sistema
 
 No cadastro, a pessoa escolhe **Já sou aluno da academia** e informa faixa, graus, datas, desde quando treina e quantas aulas faz por semana. Na ficha do aluno, **Editar faixa, tempo e frequência** corrige tudo isso a qualquer momento. As aulas de antes do sistema são estimadas (semanas x aulas por semana), aparecem marcadas como estimadas e entram na conta da próxima graduação junto com as presenças registradas.

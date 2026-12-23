@@ -22,6 +22,10 @@ export const pl = (n: number, um: string, varios = um + "s") => `${n} ${n === 1 
 export const WD = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 export const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export const wa = (phone: string, text = "") => { let p = phone.replace(/\D/g, ""); if (p.length <= 11) p = "55" + p; return `https://wa.me/${p}${text ? "?text=" + encodeURIComponent(text) : ""}`; };
+// quem ainda não informou e-mail entra com um usuário simples, como "marcos"
+export const LOGIN_DOM = "equipe.tatamenarocha.online";
+export const loginEmail = (v: string) => { v = v.trim(); return v.includes("@") ? v : `${v.normalize("NFD").replace(/[^\w.-]/g, "").toLowerCase()}@${LOGIN_DOM}`; };
+export const loginName = (e: string) => (e.endsWith("@" + LOGIN_DOM) ? `usuário: ${e.split("@")[0]}` : e);
 export const ROLES: Record<string, string> = { senior: "Professor sênior", professor: "Professor", funcionario: "Funcionário", financeiro: "Administrativo", aluno: "Aluno", responsavel: "Responsável" };
 export const METHODS = ["Pix", "Dinheiro", "Cartão de débito", "Cartão de crédito", "Transferência", "Boleto"];
 
