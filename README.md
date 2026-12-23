@@ -16,6 +16,10 @@ Para publicar uma mudança: `npm ci`, `npm run build` e `node ferramentas/public
 2. No menu, toque no seu nome (no celular: **Mais** e depois o seu nome). Em "Ativar como dono da academia", digite o código de ativação que você recebeu.
 3. O código vale uma única vez. A conta passa a ser de professor sênior e ninguém consegue rebaixá-la.
 
+### Dono, professor ou funcionário que também treina
+
+A mesma conta serve para as duas coisas. No menu, **Minha área de aluno** abre a ficha de aluno (na primeira vez, o cadastro e a pergunta sobre a faixa) e **Voltar para a gestão** volta para a administração. A ficha passa por aprovação e aparece na lista, na presença, na graduação e nas cobranças como a de qualquer aluno.
+
 ## Autorização das contas dos alunos
 
 A conta de aluno ou responsável só abre depois que um professor autoriza. Até lá, a pessoa vê apenas a tela "Aguardando autorização". Os pedidos ficam em **Alunos > Para aprovar**: aprovar a matrícula já libera a conta, e quem entrou com o código da academia aparece como "Conta para autorizar". Para tirar o acesso depois, abra o aluno, aba **Dados e acesso**, e toque em **Bloquear acesso**. Só professor e professor sênior autorizam.

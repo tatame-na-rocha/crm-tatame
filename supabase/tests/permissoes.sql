@@ -123,6 +123,12 @@ select t.as('mae'); select t.eq(public.link_student('XXXX') like 'Código não%'
 select t.as('prof'); select t.eq((select count(*) from public.notifications where user_id=auth.uid() and title='Conta para autorizar'),1::bigint,'professor é avisado'); select public.authorize_account((select id from t.v where k='lia'),(select id from t.u where k='mae'),true); select t.as('mae'); select t.eq((select count(*) from public.students),2::bigint,'responsável vê os dois filhos');
 select t.as('outro'); select t.eq(public.link_student((select link_code from t.c)) like 'Código não%',true,'código usado não vale de novo');
 
+-- dono e professor que também treinam
+select t.as('dono'); insert into t.v select 'dono', public.register_student('{"full_name":"Dono Que Treina","birth_date":"1990-01-01"}'); select public.save_history((select id from t.v where k='dono'),'{"trained":true,"belt":"roxa","degree":1,"belt_date":"2022-01-01","academy":"Outra Equipe","professor":"José Lima"}');
+select t.eq(public.can('financeiro','edit'),true,'dono com ficha de aluno continua com acesso a tudo'); select t.eq((select liberado from public.my_access()),false,'ficha do dono também espera aprovação');
+select t.as('prof'); select t.eq((select status from public.students where full_name='Dono Que Treina'),'pendente','professor vê o dono na lista de alunos'); update public.students set status='ativo' where full_name='Dono Que Treina';
+select t.as('dono'); select t.eq((select liberado from public.my_access()),true,'professor aprovou a ficha do dono'); select t.nega($$select public.register_student('{"full_name":"Dono De Novo","birth_date":"1990-01-01"}')$$,'dono com duas fichas');
+
 -- conta bloqueada
 select t.as('dono'); select public.set_access((select id from t.u where k='mae'),'responsavel','{}',false); select t.nega($$select public.set_access((select id from t.u where k='dono'),'aluno','{}',false)$$,'rebaixar o dono');
 select t.as('mae'); select t.eq((select count(*) from public.students),0::bigint,'conta bloqueada não vê nada');
