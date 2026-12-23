@@ -1,0 +1,112 @@
+\set ON_ERROR_STOP 1
+create schema t; grant usage on schema t to authenticated, anon;
+create function t.hoje() returns date language sql as $$ select (now() at time zone 'America/Sao_Paulo')::date $$;
+create table t.u(k text primary key, id uuid); grant select on t.u to authenticated, anon;
+create table t.v(k text primary key, id uuid); grant all on t.v to authenticated;
+create function t.new(k text, tipo text) returns uuid language plpgsql as $$ declare i uuid; begin insert into auth.users(email, raw_user_meta_data) values (k||'@x.com', jsonb_build_object('nome','Teste '||k,'tipo',tipo)) returning id into i; insert into t.u values (k,i); return i; end $$;
+create function t.as(p text) returns void language sql as $$ select set_config('request.jwt.claim.sub', coalesce((select id::text from t.u where k=p),''), false) $$;
+-- falha esperada
+create function t.nega(q text, nome text) returns void language plpgsql as $$ declare n int; begin
+  begin execute q; get diagnostics n = row_count; exception when others then raise notice 'ok  negado: % (%)', nome, sqlerrm; return; end;
+  if n = 0 then raise notice 'ok  sem efeito: %', nome; else raise exception 'FUROU: % afetou % linha(s)', nome, n; end if; end $$;
+create function t.eq(a anyelement, b anyelement, nome text) returns void language plpgsql as $$ begin if a is distinct from b then raise exception 'ERRO %: % <> %', nome, a, b; end if; raise notice 'ok  %', nome; end $$;
+grant execute on all functions in schema t to authenticated, anon;
+
+-- tentativa de se cadastrar já como equipe
+select t.new('dono','senior'); select t.new('prof','aluno'); select t.new('func','aluno'); select t.new('fin','aluno'); select t.new('adulto','aluno'); select t.new('mae','responsavel'); select t.new('outro','aluno');
+select t.eq((select role from public.profiles where id=(select id from t.u where k='dono')),'aluno','cadastro público não cria equipe');
+insert into private.secrets values ('owner_hash', encode(sha256('ABC123'::bytea),'hex'), null);
+
+set role authenticated;
+select t.as('dono'); select t.nega($$select public.claim_owner('errado')$$,'código de dono errado'); select public.claim_owner('abc123'); select t.eq(public.can('financeiro','edit'),true,'dono tem tudo');
+select t.as('outro'); select t.nega($$select public.claim_owner('abc123')$$,'segundo dono');
+select t.nega($$select public.set_access((select id from t.u where k='outro'),'senior','{}',true)$$,'aluno se promover');
+select t.nega($$update public.profiles set role='senior' where id=auth.uid()$$,'aluno editar o próprio perfil direto');
+select t.as('dono');
+select public.set_access((select id from t.u where k='prof'),'professor','{}',true); select public.set_access((select id from t.u where k='func'),'funcionario','{}',true); select public.set_access((select id from t.u where k='fin'),'financeiro','{}',true);
+insert into public.plans(name,amount) values ('Mensal',120.00);
+update public.settings set value = value || '{"multa_pct":2,"juros_mes_pct":1}' where key='cobranca';
+
+-- responsável cadastra o filho; adulto se cadastra
+select t.as('mae'); insert into t.v select 'filho', public.register_student(jsonb_build_object('full_name','Pedro Silva','birth_date',(t.hoje() - interval '9 years')::date,'guardian_name','Ana Silva','guardian_phone','(62) 99999-1111','guardian_email','ana@x.com','class_id',(select id from public.classes where name='Infantil')));
+select t.as('adulto'); insert into t.v select 'adulto', public.register_student(jsonb_build_object('full_name','Carlos Souza','birth_date',(t.hoje() - interval '30 years')::date,'email','c@x.com','phone','62988887777','class_id',(select id from public.classes where name='Adulto')));
+select t.nega($$select public.register_student('{"full_name":"Outro Eu","birth_date":"1990-01-01"}')$$,'aluno com dois cadastros');
+select t.as('outro'); select t.nega($$select public.register_student(jsonb_build_object('full_name','Menor Teste','birth_date',(t.hoje() - interval '15 years')::date))$$,'menor em conta de adulto');
+
+-- isolamento entre alunos
+select t.as('adulto'); select t.eq((select count(*) from public.students),1::bigint,'aluno vê só o próprio cadastro');
+select t.eq((select count(*) from public.doc_requests),3::bigint,'aluno recebeu 3 documentos');
+select t.nega($$select public.update_my_student((select id from t.v where k='filho'),'{"phone":"1"}')$$,'aluno editar outro aluno');
+select t.nega($$update public.students set status='ativo'$$,'aluno se aprovar'); select t.nega($$update public.students set belt='preta'$$,'aluno mudar a faixa');
+select t.nega($$insert into public.attendance(student_id,class_id) select (select id from t.v where k='adulto'), id from public.classes limit 1$$,'aluno marcar a própria presença');
+select t.nega($$select public.dashboard()$$,'aluno abrir o painel'); select t.nega($$select public.finance_report(t.hoje(),t.hoje())$$,'aluno ver relatório');
+select t.eq((select count(*) from public.settings where key in ('cobranca','aniversario')),0::bigint,'aluno não vê configurações internas');
+select public.update_my_student((select id from t.v where k='adulto'),'{"address":"Rua A"}'); select t.eq((select address from public.students),'Rua A','aluno edita o próprio perfil');
+select t.eq((select count(*) from public.profiles),1::bigint,'aluno não vê outras contas');
+
+-- professor: tudo menos financeiro
+select t.as('prof'); select t.eq((select count(*) from public.students),2::bigint,'professor vê alunos');
+update public.students set status='ativo'; select t.eq((select count(*) from public.students where status='ativo'),2::bigint,'professor aprova alunos');
+select t.eq((select count(*) from public.plans),0::bigint,'professor não vê planos'); select t.nega($$insert into public.charges(student_id,description,amount,due_date) select id,'x',1,t.hoje() from t.v limit 1$$,'professor criar cobrança');
+select t.nega($$select public.finance_report(t.hoje(),t.hoje())$$,'professor ver relatório financeiro'); select t.nega($$select public.generate_payroll(t.hoje())$$,'professor gerar folha');
+select t.nega($$select public.set_access((select id from t.u where k='prof'),'senior','{}',true)$$,'professor se promover'); select t.eq(public.dashboard() ? 'financeiro', false,'painel do professor sem financeiro');
+select t.nega($$update public.staff set user_id=auth.uid()$$,'professor se ligar ao salário de outro'); select t.nega($$update public.settings set value='{}' where key='pix'$$,'professor trocar a chave Pix');
+select t.nega($$insert into public.student_users select id, auth.uid(), 'proprio' from t.v limit 1$$,'professor criar vínculo de aluno');
+insert into public.graduations(student_id,belt,degree) select id,'azul',1 from t.v where k='adulto'; select t.eq((select belt||degree from public.students where id=(select id from t.v where k='adulto')),'azul1','graduação atualiza a faixa');
+insert into public.attendance(student_id,class_id,date,method) select v.id,c.id,t.hoje()-1,'facial' from t.v v, public.classes c where v.k='adulto' and c.name='Adulto';
+select t.nega($$insert into public.attendance(student_id,class_id,date) select v.id,c.id,t.hoje()+3 from t.v v, public.classes c where v.k='adulto' and c.name='Adulto'$$,'presença no futuro');
+insert into public.events(kind,title,start_date,end_date,notify) values ('sem_aula','Feriado',t.hoje()-2,t.hoje()-2,'{app,email,whatsapp}');
+select t.nega($$insert into public.attendance(student_id,class_id,date) select v.id,c.id,t.hoje()-2 from t.v v, public.classes c where v.k='adulto' and c.name='Adulto'$$,'presença em dia bloqueado');
+select t.eq((select count(*) from public.outbox where kind='sem_aula'),4::bigint,'aviso sem aula: e-mail e WhatsApp para os 2 alunos');
+select t.eq((select to_address from public.outbox where kind='sem_aula' and channel='whatsapp' and student_id=(select id from t.v where k='filho')),'5562999991111','menor: mensagem vai ao responsável');
+select public.save_face((select id from t.v where k='adulto'), jsonb_build_array((select jsonb_agg(0.1) from generate_series(1,128))), 'Carlos Souza');
+
+select t.as('adulto'); select t.nega($$insert into public.attendance(student_id,class_id) select v.id,c.id from t.v v, public.classes c where v.k='adulto' and c.name='Adulto'$$,'aluno ativo marcar a própria presença');
+-- funcionário
+select t.as('func'); select t.nega($$insert into public.graduations(student_id,belt,degree) select id,'preta',0 from t.v limit 1$$,'funcionário graduar'); select t.eq((select count(*) from public.charges),0::bigint,'funcionário não vê cobranças');
+select t.nega($$update public.students set belt='preta'$$,'funcionário mudar faixa pelo cadastro');
+
+-- financeiro: vê tudo, só mexe no financeiro
+select t.as('fin'); select t.eq((select count(*) from public.students),2::bigint,'financeiro vê alunos'); select t.nega($$update public.students set full_name='zzz'$$,'financeiro editar aluno'); select t.nega($$insert into public.events(kind,title,start_date,end_date) values('evento','x',t.hoje(),t.hoje())$$,'financeiro mexer no calendário');
+select t.nega($$select public.set_access((select id from t.u where k='func'),'senior','{}',true)$$,'financeiro mudar acesso');
+insert into public.subscriptions(student_id,plan_id,due_day,discount) select v.id,p.id,10,20 from t.v v, public.plans p;
+select t.eq(public.generate_charges(t.hoje()),2,'gera 2 mensalidades'); select t.eq(public.generate_charges(t.hoje()),0,'não duplica mensalidade');
+insert into public.charges(student_id,description,amount,due_date) select id,'Mensalidade antiga',100,t.hoje()-30 from t.v where k='adulto';
+select t.eq((select total_due from public.v_charges where description='Mensalidade antiga'),103.00,'multa 2% + juros 1% ao mês'); select t.eq((select situation from public.v_charges where description='Mensalidade antiga'),'atrasado','situação atrasado');
+insert into public.staff_pay select id,'por_aula',0,50,5,null from public.staff where full_name='Géssica'; select t.eq(public.generate_payroll(t.hoje()),1,'gera folha'); select t.eq((select total = classes*50 and classes between 9 and 14 from public.payroll),true,'folha conta as aulas');
+
+-- professor não vê mensagem de cobrança; senior concede financeiro
+reset role; update public.charges set due_date = private.today() where description <> 'Mensalidade antiga'; select private.daily_jobs(); select private.daily_jobs();
+select t.eq((select count(*) from public.outbox where kind='cobranca'),(select count(distinct dedupe) from public.outbox where kind='cobranca'),'lembrete não repete no mesmo dia'); select t.eq((select count(*)>0 from public.outbox where kind='cobranca' and body like '%R$ 100,00%'),true,'lembrete com valor e desconto');
+set role authenticated; select t.as('prof'); select t.eq((select count(*) from public.outbox where area='financeiro'),0::bigint,'professor não vê mensagens de cobrança');
+select t.as('dono'); select public.set_access((select id from t.u where k='prof'),'professor','{financeiro}',true); select t.nega($$select public.set_access((select id from t.u where k='prof'),'professor','{acessos}',true)$$,'conceder gestão de acessos avulsa');
+select t.as('prof'); select t.eq((select count(*) from public.charges),3::bigint,'professor com permissão vê o financeiro'); select t.eq((select count(*) from public.payroll),0::bigint,'mas não vê salários'); 
+
+-- aluno paga e assina
+select t.as('adulto'); select t.eq((select count(*) from public.charges),2::bigint,'aluno vê só as próprias cobranças'); select t.nega($$update public.charges set status='pago'$$,'aluno dar baixa');
+select public.inform_payment((select id from public.charges where description='Mensalidade antiga'),null); select t.eq((select status from public.charges where description='Mensalidade antiga'),'informado','aluno informa pagamento');
+select t.nega($$select public.inform_payment((select id from public.charges limit 1),null) where false$$,'—');
+select t.nega($$select public.sign_document((select id from public.doc_requests limit 1),'Carlos Souza','123','data:image/png;base64,AA')$$,'assinar com CPF inválido');
+select public.sign_document((select id from public.doc_requests order by title limit 1),'Carlos Souza','123.456.789-09','data:image/png;base64,AAAA'); select t.eq((select count(*) from public.doc_requests where status='assinado' and length(hash)=64),1::bigint,'assinatura registrada');
+select t.nega($$select public.sign_document((select id from public.doc_requests where status='assinado'),'Carlos Souza','12345678909','data:image/png;base64,BB')$$,'assinar de novo');
+reset role; select t.nega($$update public.doc_requests set body='x' where status='assinado'$$,'alterar documento assinado'); set role authenticated;
+
+-- código de vínculo
+select t.as('prof'); insert into public.students(full_name,status,birth_date) values ('Lia Teste','ativo',t.hoje() - 3000); reset role; insert into t.v select 'lia', id from public.students where full_name='Lia Teste'; create table t.c as select link_code from public.students where full_name='Lia Teste'; grant select on t.c to authenticated; set role authenticated;
+select t.as('outro'); select t.eq(public.link_student((select link_code from t.c)) like '%responsável%',true,'adulto não assume conta de menor');
+select t.as('mae'); select t.eq(public.link_student('XXXX') like 'Código não%',true,'código errado'); select t.eq(public.link_student((select link_code from t.c)),'ok','responsável vincula por código'); select t.eq((select count(*) from public.students),2::bigint,'responsável vê os dois filhos');
+select t.as('outro'); select t.eq(public.link_student((select link_code from t.c)) like 'Código não%',true,'código usado não vale de novo');
+
+-- conta bloqueada
+select t.as('dono'); select public.set_access((select id from t.u where k='mae'),'responsavel','{}',false); select t.nega($$select public.set_access((select id from t.u where k='dono'),'aluno','{}',false)$$,'rebaixar o dono');
+select t.as('mae'); select t.eq((select count(*) from public.students),0::bigint,'conta bloqueada não vê nada');
+
+-- visitante do site
+reset role; set role anon; select t.as('ninguem'); select t.nega($$select * from public.students$$,'visitante ler alunos'); select t.nega($$select * from public.settings$$,'visitante ler configurações'); select public.site_track('{"session":"abcdef1234567","event":"visita","path":"/"}'); select public.site_lead('{"name":"Visitante","phone":"62999990000","interest":"Aula experimental","class_name":"Adulto"}'); select t.nega($$select * from public.leads$$,'visitante ler contatos'); select t.nega($$select private.daily_jobs()$$,'visitante rodar rotina'); select t.nega($$select public.claim_outbox('email',10)$$,'visitante ler a fila');
+reset role; set role authenticated; select t.as('adulto'); select t.nega($$select public.claim_outbox('email',10)$$,'aluno ler a fila de mensagens'); select t.nega($$select public.check_cron('x')$$,'aluno testar segredo');
+select t.as('func'); select t.eq((public.site_stats(30)->>'visitas')::int,1,'visita contada'); select t.eq((select count(*) from public.students where id = public.lead_to_student((select id from public.leads))),0::bigint,'contato vira aluno'); select t.eq((select status from public.leads),'matriculado','funil atualizado');
+select t.as('dono'); select t.eq((select count(*) from public.v_graduation where next_belt_name is not null)>0,true,'graduação calcula a próxima faixa'); select t.eq((public.student_stats((select id from t.v where k='adulto'))->>'total')::int,1,'frequência'); select jsonb_pretty(public.finance_report(t.hoje()-60,t.hoje()))::text is not null as relatorio, count(*) as auditoria from public.audit_log;
+reset role;
+-- aniversário 29/02
+update public.students set birth_date='2000-02-29' where full_name='Carlos Souza';
+select t.eq((select count(*) from private.birthdays(366) where nome='Carlos Souza'),1::bigint,'aniversário de 29/02');
