@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { Eye, EyeOff } from "lucide-react";
 import { sb, run, call, errMsg, type Row } from "./lib";
 import { Field, useAct } from "./ui";
 
@@ -25,19 +26,21 @@ export function AuthGate({ children }: { children: ReactNode }) {
 }
 
 function Login() {
-  const [mode, setMode] = useState<"in" | "up">("in"); const [f, set] = useState<Row>({ tipo: "aluno" }); const { busy, act } = useAct(); const [help, setHelp] = useState(false);
+  const [mode, setMode] = useState<"in" | "up">("in"); const [f, set] = useState<Row>({ tipo: "aluno" }); const { busy, act } = useAct(); const [help, setHelp] = useState(false); const [ver, setVer] = useState(false);
   const go = (e: React.FormEvent) => { e.preventDefault(); act(async () => {
     if (mode === "in") { const { error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.pw }); if (error) throw error; }
     else { if ((f.pw ?? "").length < 8) throw new Error("A senha precisa ter pelo menos 8 caracteres."); await call("usuarios", { action: "cadastro", email: f.email.trim(), password: f.pw, name: f.nome?.trim(), phone: f.tel, tipo: f.tipo }); const { error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.pw }); if (error) throw error; }
   }); };
-  return <div className="auth"><section className="art"><img src="./logo.webp" alt="Tatame na Rocha" /><div><h1>Tatame<br />na Rocha</h1><p className="lema" style={{ marginTop: 14, fontSize: 18 }}>Jiu-Jitsu no tatame. Cristo no centro.</p></div></section>
-    <section className="in"><form onSubmit={go}><h2>{mode === "in" ? "Entrar" : "Criar conta"}</h2>
+  const swap = (m: "in" | "up") => { setMode(m); setHelp(false); };
+  return <div className="auth"><section className="art"><img src="./logo.svg" alt="" width={224} height={189} /><h1>Tatame <i>na Rocha</i></h1><p>Jiu-Jitsu no tatame. Cristo no centro.</p></section>
+    <section className="in"><form onSubmit={go}>
+      <div className="modo" role="group" aria-label="Entrar ou criar conta"><button type="button" aria-pressed={mode === "in"} onClick={() => swap("in")}>Entrar</button><button type="button" aria-pressed={mode === "up"} onClick={() => swap("up")}>Criar conta</button></div>
       {mode === "up" && <><div className="pick"><button type="button" className={f.tipo === "aluno" ? "on" : ""} aria-pressed={f.tipo === "aluno"} onClick={() => set({ ...f, tipo: "aluno" })}><b>Sou aluno</b><small>Tenho 18 anos ou mais</small></button><button type="button" className={f.tipo === "responsavel" ? "on" : ""} aria-pressed={f.tipo === "responsavel"} onClick={() => set({ ...f, tipo: "responsavel" })}><b>Sou responsável por aluno</b><small>Cuido da conta de um ou mais alunos menores de idade</small></button></div>
         <Field label="Seu nome completo"><input required minLength={3} autoComplete="name" value={f.nome ?? ""} onChange={(e) => set({ ...f, nome: e.target.value })} /></Field><Field label="Celular com DDD"><input required inputMode="tel" autoComplete="tel" value={f.tel ?? ""} onChange={(e) => set({ ...f, tel: e.target.value })} /></Field></>}
       <Field label="E-mail"><input type="email" required autoComplete="email" value={f.email ?? ""} onChange={(e) => set({ ...f, email: e.target.value })} /></Field>
-      <Field label="Senha" hint={mode === "up" ? "Pelo menos 8 caracteres" : undefined}><input type="password" required autoComplete={mode === "in" ? "current-password" : "new-password"} value={f.pw ?? ""} onChange={(e) => set({ ...f, pw: e.target.value })} /></Field>
-      <button className="btn pri" disabled={busy}>{busy ? "Aguarde…" : mode === "in" ? "Entrar" : "Criar conta"}</button>
-      <div className="row sp"><button type="button" className="btn ghost" onClick={() => setMode(mode === "in" ? "up" : "in")}>{mode === "in" ? "Criar conta" : "Já tenho conta"}</button>{mode === "in" && <button type="button" className="btn ghost" onClick={() => setHelp(!help)}>Esqueci a senha</button>}</div>
+      <div className="pw"><Field label="Senha" hint={mode === "up" ? "Pelo menos 8 caracteres" : undefined}><input type={ver ? "text" : "password"} required autoComplete={mode === "in" ? "current-password" : "new-password"} value={f.pw ?? ""} onChange={(e) => set({ ...f, pw: e.target.value })} /></Field><button type="button" aria-label={ver ? "Esconder" : "Mostrar"} aria-pressed={ver} onClick={() => setVer(!ver)}>{ver ? <EyeOff size={20} /> : <Eye size={20} />}</button></div>
+      <button className="btn pri" type="submit" disabled={busy}>{busy ? "Aguarde…" : mode === "in" ? "Entrar" : "Criar minha conta"}</button>
+      {mode === "in" && <button type="button" className="lk" aria-expanded={help} onClick={() => setHelp(!help)}>Esqueci a senha</button>}
       {help && <p className="note">Peça à academia para criar uma nova senha para você. Depois de entrar, você pode trocar em "Minha conta".</p>}
     </form></section></div>;
 }

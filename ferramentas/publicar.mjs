@@ -7,7 +7,7 @@ import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 const CONTA = "bae553236e8d0451bba4dad3706536c5", PROJETO = "tatame-crm", D = "dist";
 const VER = JSON.parse(readFileSync("node_modules/@vladmandic/face-api/package.json")).version;
-const TIPOS = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json", webmanifest: "application/manifest+json", png: "image/png", webp: "image/webp", woff2: "font/woff2", bin: "application/octet-stream" };
+const TIPOS = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json", webmanifest: "application/manifest+json", png: "image/png", svg: "image/svg+xml", webp: "image/webp", woff2: "font/woff2", bin: "application/octet-stream" };
 const lista = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? lista(p) : [p]; });
 const mods = [], rotas = {}, modelos = {}; let gz = 0;
 for (const p of lista(D)) {
