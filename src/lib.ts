@@ -60,7 +60,7 @@ export function photoUrl(path: string) {
   return urls.get(path)!;
 }
 export async function shrink(file: Blob, max = 640): Promise<Blob> { const b = await createImageBitmap(file); const r = Math.min(1, max / Math.max(b.width, b.height)); const c = document.createElement("canvas"); c.width = b.width * r; c.height = b.height * r; c.getContext("2d")!.drawImage(b, 0, 0, c.width, c.height); return new Promise((ok, no) => c.toBlob((x) => (x ? ok(x) : no(new Error("Imagem inválida."))), "image/jpeg", 0.85)); }
-export async function uploadPhoto(studentId: string, file: Blob) { const path = `${studentId}/${Date.now()}.jpg`; await run(sb.storage.from("fotos").upload(path, await shrink(file), { contentType: "image/jpeg" })); return path; }
+export async function uploadPhoto(studentId: string, file: Blob, max?: number) { const path = `${studentId}/${Date.now()}.jpg`; await run(sb.storage.from("fotos").upload(path, await shrink(file, max), { contentType: "image/jpeg" })); return path; }
 
 export function csv(name: string, rows: (string | number)[][]) {
   // aspas simples na frente de fórmulas evita execução ao abrir na planilha

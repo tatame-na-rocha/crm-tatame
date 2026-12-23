@@ -15,18 +15,18 @@ const STAFF: (N | null)[] = [["/", "Painel", House], ["/presenca", "Presença", 
 const ALUNO: (N | null)[] = [["/", "Início", House], ["/meu/pagamentos", "Pagamentos", CreditCard], ["/meu/documentos", "Documentos", FileSignature], ["/meu/agenda", "Aulas e avisos", CalendarDays], ["/meu/perfil", "Perfil e rosto", UserRound]];
 
 export default function App() {
-  const { user, staff, can } = useAuth(); const [open, setOpen] = useState(false); const [me, setMe] = useState(false); const [bell, setBell] = useState(false); const loc = useLocation();
+  const { user, staff, can } = useAuth(); const [open, setOpen] = useState(false); const [me, setMe] = useState(false); const [bell, setBell] = useState(false); const [aberta, setAberta] = useState(false); const loc = useLocation();
   const nots = useQ(() => run(sb.from("notifications").select("*").order("created_at", { ascending: false }).limit(40)), [user.id]); const unread = nots.data?.filter((n) => !n.read_at).length ?? 0;
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [loc.pathname]);
   useEffect(() => { const i = setInterval(nots.reload, 120000); return () => clearInterval(i); }, [nots.reload]);
-  const items = (staff ? STAFF : ALUNO).filter((x, i, a) => !x || ((!x[3] || can(x[3])) && (x[0] !== "/salarios" || staff) && a[i]));
+  const items = (staff ? STAFF : aberta ? ALUNO : []).filter((x, i, a) => !x || ((!x[3] || can(x[3])) && (x[0] !== "/salarios" || staff) && a[i]));
   const quick = (items.filter(Boolean) as N[]).slice(0, 4);
   const guard = (area: string | null, el: React.ReactNode) => (staff && (!area || can(area)) ? el : <Navigate to="/" replace />);
   const body = staff ? <Routes>
     <Route path="/" element={<Painel />} /><Route path="/presenca" element={guard("presenca", <Presenca />)} /><Route path="/alunos" element={guard("alunos", <Alunos />)} /><Route path="/alunos/:id" element={guard("alunos", <Aluno />)} /><Route path="/graduacao" element={guard("graduacao", <Graduacao />)} /><Route path="/turmas" element={guard("turmas", <Turmas />)} /><Route path="/calendario" element={guard("calendario", <Calendario />)} />
     <Route path="/avisos" element={guard("avisos", <Avisos />)} /><Route path="/aniversarios" element={guard("alunos", <Aniversarios />)} /><Route path="/documentos" element={guard("documentos", <Documentos />)} /><Route path="/site" element={guard("site", <Site />)} /><Route path="/financeiro" element={guard("financeiro", <Financeiro />)} /><Route path="/relatorio" element={guard("financeiro", <Relatorio />)} /><Route path="/salarios" element={guard(null, <Salarios />)} />
     <Route path="/ia" element={guard(null, <IA />)} /><Route path="/acessos" element={guard("acessos", <Acessos />)} /><Route path="/config" element={guard("config", <Config />)} /><Route path="*" element={<Navigate to="/" replace />} /></Routes>
-    : <AlunoCtx><Routes><Route path="/" element={<Inicio />} /><Route path="/meu/pagamentos" element={<Pagamentos />} /><Route path="/meu/documentos" element={<MeusDocs />} /><Route path="/meu/agenda" element={<Agenda />} /><Route path="/meu/perfil" element={<Perfil />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></AlunoCtx>;
+    : <AlunoCtx onOpen={setAberta}><Routes><Route path="/" element={<Inicio />} /><Route path="/meu/pagamentos" element={<Pagamentos />} /><Route path="/meu/documentos" element={<MeusDocs />} /><Route path="/meu/agenda" element={<Agenda />} /><Route path="/meu/perfil" element={<Perfil />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></AlunoCtx>;
   return <div className="app">
     <nav className={"side" + (open ? " open" : "")} aria-label="Menu principal"><Link to="/" className="brand"><img src="./logo.svg" alt="" /><b>Tatame<br /><i>na Rocha</i></b></Link>
       {items.map((x, i) => (x ? <NavLink key={x[0]} to={x[0]} end={x[0] === "/"} className={({ isActive }) => "nav" + (isActive ? " on" : "")}>{(() => { const I = x[2]; return <I size={18} />; })()}{x[1]}</NavLink> : i > 0 && items[i - 1] && items[i + 1] ? <hr key={i} /> : null))}

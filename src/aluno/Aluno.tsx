@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import QR from "qrcode";
-import { Copy, FileSignature, ImageUp, Plus, ScanFace, Trash2, Wallet } from "lucide-react";
+import { Copy, FileSignature, Hourglass, ImageUp, LockKeyhole, Plus, ScanFace, Trash2, Wallet } from "lucide-react";
 import { useAuth } from "../auth";
 import FaceEnroll from "../FaceEnroll";
 import { addDays, age, brl, fdate, fday, fdt, fmonth, hm, pixCode, pl, run, sb, today, toDate, uploadPhoto, useQ, wa, type Row } from "../lib";
 import { BeltCard } from "../staff/Aluno";
+import { Historico } from "./Experiencia";
 import { StudentForm, clean } from "../staff/Alunos";
 import { KINDS, loadMonth, Month, off } from "../staff/Calendario";
 import { SignedDoc } from "../staff/Documentos";
@@ -15,17 +16,36 @@ type Ctx = { s: Row; all: Row[]; pick: (id: string) => void; reload: () => Promi
 const C = createContext<Ctx>(null!); const useAluno = () => useContext(C);
 const minor = (s: Row) => (age(s.birth_date) ?? 99) < 18;
 
-export function AlunoCtx({ children }: { children: ReactNode }) {
-  const { user } = useAuth(); const [id, setId] = useState(localStorage.getItem("aluno") ?? ""); const [add, setAdd] = useState(false);
-  const q = useQ(() => run(sb.from("students").select("*,enrollments(class_id),faces(consent_by,consent_at)").order("created_at")) as Promise<Row[]>, [user.id]);
+/** espera: a conta existe, mas só abre depois que um professor autoriza */
+function Espera({ acc, check, add, fix }: { acc: Row[]; check: () => Promise<void>; add?: () => void; fix: (id: string) => void }) {
+  const { user } = useAuth(); const no = acc.every((x) => x.recusado); const names = acc.map((x) => x.nome).join(", ");
+  return <section className="espera">{no ? <LockKeyhole size={44} /> : <Hourglass size={44} />}<h1>{no ? "Acesso não autorizado" : "Aguardando autorização"}</h1>
+    <p>{no ? "A academia não aprovou este cadastro. Fale com um professor para entender o motivo." : `Recebemos seu pedido, ${user.full_name.split(" ")[0]}. Um professor precisa autorizar sua conta antes de você entrar.`}</p>
+    <p className="sub">{user.role === "responsavel" ? `Aluno: ${names}` : `Cadastro: ${names}`}</p>
+    <div className="row"><button className="btn pri" onClick={check}>Verificar agora</button>{acc.filter((x) => x.pendente).map((x) => <button className="btn" key={x.student_id} onClick={() => fix(x.student_id)}>Rever experiência{acc.length > 1 && ` de ${x.nome}`}</button>)}{add && <button className="btn" onClick={add}><Plus size={18} />Adicionar outro aluno</button>}</div>{!no && <p className="sub">Esta página abre sozinha assim que a conta for autorizada.</p>}</section>;
+}
+
+export function AlunoCtx({ children, onOpen }: { children: ReactNode; onOpen: (ok: boolean) => void }) {
+  const { user } = useAuth(); const [id, setId] = useState(localStorage.getItem("aluno") ?? ""); const [add, setAdd] = useState(false); const [fix, setFix] = useState("");
+  const q = useQ(async () => { const [acc, st] = await Promise.all([run(sb.rpc("my_access")) as Promise<Row[]>, run(sb.from("students").select("*,enrollments(class_id),faces(consent_by,consent_at)").order("created_at")) as Promise<Row[]>]); return { acc, st }; }, [user.id]);
+  const open = !!q.data?.st.length, wait = !!q.data?.acc.some((x) => !x.liberado && !x.recusado);
+  useEffect(() => { onOpen(open); }, [open, onOpen]);
+  useEffect(() => { if (!wait) return; const i = setInterval(q.reload, 30000); return () => clearInterval(i); }, [wait, q.reload]);
   const pick = (x: string) => { localStorage.setItem("aluno", x); setId(x); };
-  return <Q q={q}>{(d) => { if (!d.length) return <Cadastro onDone={async () => { await q.reload(); }} />; const s = d.find((x) => x.id === id) ?? d[0];
+  const novo = add && <Modal title="Adicionar aluno" onClose={() => setAdd(false)}><Cadastro embed onDone={async (n) => { await q.reload(); setAdd(false); if (n) setFix(n); }} /></Modal>;
+  return <Q q={q}>{({ acc, st: d }) => { if (!acc.length) return <Cadastro onDone={async () => { await q.reload(); }} />;
+    const resp = user.role === "responsavel", ask = acc.find((x) => x.pendente && (x.student_id === fix || (!fix && !x.historico)));
+    const hist = { resp, onDone: async () => { await q.reload(); setFix(""); } };
+    if (!d.length && ask) return <Historico key={ask.student_id} acc={ask} {...hist} />;
+    if (!d.length) return <><Espera acc={acc} check={q.reload} fix={setFix} add={resp ? () => setAdd(true) : undefined} />{novo}</>;
+    const s = d.find((x) => x.id === id) ?? d[0], falta = acc.filter((x) => !x.liberado);
     return <C.Provider value={{ s, all: d, pick, reload: q.reload, add: () => setAdd(true) }}>
       {d.length > 1 && <div className="seg" style={{ marginBottom: 18 }} role="group" aria-label="Escolher aluno">{d.map((x) => <button key={x.id} className={x.id === s.id ? "on" : ""} aria-pressed={x.id === s.id} onClick={() => pick(x.id)}>{x.full_name.split(" ")[0]}</button>)}</div>}
-      {s.status === "pendente" && <div className="note gold" style={{ marginBottom: 16 }}>O cadastro de {s.full_name.split(" ")[0]} está esperando a aprovação da academia. Enquanto isso, você já pode assinar os documentos e cadastrar o rosto.</div>}
+      {falta.map((x) => <div className={"note " + (x.recusado ? "warn" : "gold")} key={x.student_id} style={{ marginBottom: 16 }}>{x.recusado ? `A academia não aprovou o cadastro de ${x.nome}. Fale com um professor.` : `O acesso de ${x.nome} está esperando a autorização de um professor. `}{x.pendente && <button className="btn sm" onClick={() => setFix(x.student_id)}>{x.historico ? "Rever experiência" : "Informar faixa e experiência"}</button>}</div>)}
+      {fix && ask && <Modal wide title={`Experiência de ${ask.nome}`} onClose={() => setFix("")}><Historico key={ask.student_id} embed acc={ask} {...hist} /></Modal>}
       {["inativo", "trancado"].includes(s.status) && <div className="note warn" style={{ marginBottom: 16 }}>A matrícula de {s.full_name.split(" ")[0]} está {s.status === "trancado" ? "trancada" : "inativa"}. Fale com a academia para voltar a treinar.</div>}
       <div key={s.id}>{children}</div>
-      {add && <Modal title="Adicionar aluno" onClose={() => setAdd(false)}><Cadastro embed onDone={async (n) => { await q.reload(); if (n) pick(n); setAdd(false); }} /></Modal>}</C.Provider>; }}</Q>;
+      {novo}</C.Provider>; }}</Q>;
 }
 
 /** primeiro acesso: cadastro novo ou código de quem já foi cadastrado pela academia */
@@ -36,8 +56,8 @@ function Cadastro({ onDone, embed }: { onDone: (id?: string) => Promise<void>; e
   const pickMode = <div className="pick" style={{ maxWidth: 560 }}><button onClick={() => setMode("novo")}><b>{resp ? "Cadastrar um aluno novo" : "Fazer meu cadastro"}</b><small>{resp ? "Seu filho ou outro menor sob sua responsabilidade" : "Leva uns dois minutos"}</small></button><button onClick={() => setMode("cod")}><b>Tenho um código da academia</b><small>Para quem já treina e já está cadastrado</small></button></div>;
   return <>{!embed && <Head title={`Bem-vindo, ${user.full_name.split(" ")[0] || "aluno"}`} sub={resp ? "Vamos ligar sua conta ao aluno pelo qual você é responsável." : "Falta só completar seu cadastro de aluno."} />}
     {!mode && pickMode}
-    {mode === "cod" && <form className="card col" style={{ maxWidth: 480 }} onSubmit={(e) => { e.preventDefault(); act(async () => { const r = await run(sb.rpc("link_student", { p_code: code })); if (r !== "ok") throw new Error(r as string); await onDone(); }, "Conta ligada."); }}><label className="f">Código<input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoCapitalize="characters" required style={{ letterSpacing: ".1em" }} /></label><div className="row"><button className="btn pri" disabled={busy}>Ligar conta</button><button type="button" className="btn ghost" onClick={() => setMode("")}>Voltar</button></div></form>}
-    {mode === "novo" && <form className="card col" style={{ maxWidth: 760 }} onSubmit={(e) => { e.preventDefault(); act(async () => { const id = (await run(sb.rpc("register_student", { p: { ...clean(f), class_id: cls } }))) as string; await onDone(id); }, "Cadastro enviado para a academia."); }}><StudentForm o={f} set={set} />{!!cl.data?.length && <><h3>Turma</h3><Sel o={{ class_id: cls }} set={(x) => set({ ...f, class_id: x.class_id })} k="class_id" label="Turma desejada" opts={[["", "Ainda não sei"], ...fit.map((c): [string, string] => [c.id, c.name])]} /></>}<div className="row"><button className="btn pri" disabled={busy}>Enviar cadastro</button><button type="button" className="btn ghost" onClick={() => setMode("")}>Voltar</button></div></form>}</>;
+    {mode === "cod" && <form className="card col" style={{ maxWidth: 480 }} onSubmit={(e) => { e.preventDefault(); act(async () => { const r = await run(sb.rpc("link_student", { p_code: code })); if (r !== "ok") throw new Error(r as string); await onDone(); }, "Pedido enviado. Um professor vai autorizar sua conta."); }}><label className="f">Código<input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoCapitalize="characters" required style={{ letterSpacing: ".1em" }} /></label><div className="row"><button className="btn pri" disabled={busy}>Ligar conta</button><button type="button" className="btn ghost" onClick={() => setMode("")}>Voltar</button></div></form>}
+    {mode === "novo" && <form className="card col" style={{ maxWidth: 760 }} onSubmit={(e) => { e.preventDefault(); act(async () => { const id = (await run(sb.rpc("register_student", { p: { ...clean(f), class_id: cls } }))) as string; await onDone(id); }, "Cadastro salvo. Agora conte sobre a experiência no jiu-jitsu."); }}><StudentForm o={f} set={set} />{!!cl.data?.length && <><h3>Turma</h3><Sel o={{ class_id: cls }} set={(x) => set({ ...f, class_id: x.class_id })} k="class_id" label="Turma desejada" opts={[["", "Ainda não sei"], ...fit.map((c): [string, string] => [c.id, c.name])]} /></>}<div className="row"><button className="btn pri" disabled={busy}>Continuar</button><button type="button" className="btn ghost" onClick={() => setMode("")}>Voltar</button></div></form>}</>;
 }
 
 /** próximas aulas do aluno a partir da grade e do calendário */

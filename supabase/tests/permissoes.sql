@@ -33,6 +33,31 @@ select t.as('adulto'); insert into t.v select 'adulto', public.register_student(
 select t.nega($$select public.register_student('{"full_name":"Outro Eu","birth_date":"1990-01-01"}')$$,'aluno com dois cadastros');
 select t.as('outro'); select t.nega($$select public.register_student(jsonb_build_object('full_name','Menor Teste','birth_date',(t.hoje() - interval '15 years')::date))$$,'menor em conta de adulto');
 
+-- experiência anterior
+select t.as('adulto'); select t.nega($$select public.save_history((select id from t.v where k='filho'),'{"trained":false}')$$,'preencher experiência de outro aluno');
+select t.nega($$select public.save_history((select id from t.v where k='adulto'),'{"trained":true,"belt":"azul","degree":9,"belt_date":"2020-01-01","academy":"Gracie","professor":"José"}')$$,'graus além do limite'); select t.nega($$select public.save_history((select id from t.v where k='adulto'),'{"trained":true,"belt":"azul","degree":1,"belt_date":"2020-01-01","professor":"José"}')$$,'experiência sem academia');
+select public.save_history((select id from t.v where k='adulto'),'{"trained":true,"belt":"azul","degree":"2","belt_date":"2020-01-01","academy":"Gracie Goiânia","professor":"José Lima","proof_path":"outro/grad/1.jpg"}'); select t.eq((select historico->>'belt' from public.my_access()),'azul','aluno informa a faixa'); select t.eq((select historico->>'proof_path' from public.my_access()),null,'foto de outra pasta não entra');
+insert into storage.objects(bucket_id,name) select 'fotos', id||'/grad/1.jpg' from t.v where k='adulto'; select t.nega($$insert into storage.objects(bucket_id,name) select 'fotos', id||'/1.jpg' from t.v where k='adulto'$$,'enviar foto fora da pasta do certificado'); select t.nega($$insert into storage.objects(bucket_id,name) select 'fotos', id||'/grad/1.jpg' from t.v where k='filho'$$,'enviar certificado de outro aluno');
+select t.nega($$select public.review_belt((select id from t.v where k='adulto'),'azul',2,'2020-01-01','x')$$,'aluno confirmar a própria faixa');
+select t.as('func'); select t.nega($$select public.review_belt((select id from t.v where k='adulto'),'azul',2,'2020-01-01','x')$$,'funcionário confirmar faixa'); select t.eq((select belt from public.students where id=(select id from t.v where k='adulto')),'branca','faixa informada não vale antes de conferir');
+select t.as('prof'); select t.eq((select count(*) from public.notifications where user_id=auth.uid() and title='Faixa para conferir'),1::bigint,'professor é avisado da faixa');
+
+-- conta fechada até um professor autorizar
+select t.as('adulto'); select t.eq((select count(*) from public.students),0::bigint,'sem autorização não vê o cadastro'); select t.eq((select count(*) from public.doc_requests),0::bigint,'sem autorização não vê documentos');
+select t.eq((select nome||liberado||recusado from public.my_access()),'Carlosfalsefalse','sem autorização vê só que está esperando');
+select t.nega($$select public.update_my_student((select id from t.v where k='adulto'),'{"address":"x"}')$$,'sem autorização editar o cadastro'); select t.nega($$select public.save_face((select id from t.v where k='adulto'),'[]','Carlos')$$,'sem autorização cadastrar rosto');
+select t.nega($$select public.authorize_account((select id from t.v where k='adulto'),auth.uid(),true)$$,'aluno autorizar a própria conta'); select t.nega($$update public.student_users set approved_at=now()$$,'aluno se autorizar direto');
+select t.as('func'); select t.nega($$select public.authorize_account((select id from t.v where k='adulto'),(select id from t.u where k='adulto'),true)$$,'funcionário autorizar conta'); update public.students set status='ativo' where id=(select id from t.v where k='adulto');
+select t.as('adulto'); select t.eq((select count(*) from public.students),0::bigint,'matrícula aprovada por funcionário não abre a conta');
+select t.as('prof'); select public.authorize_account((select id from t.v where k='adulto'),(select id from t.u where k='adulto'),true); select t.nega($$select public.authorize_account((select id from t.v where k='filho'),(select id from t.u where k='mae'),true)$$,'liberar conta sem aprovar a matrícula');
+update public.students set status='ativo'; select t.eq((select count(*) from public.students where status='ativo'),2::bigint,'professor aprova alunos');
+select t.as('mae'); select t.eq((select count(*) from public.students),1::bigint,'professor aprovou a matrícula e a conta abriu');
+select t.as('prof'); select public.authorize_account((select id from t.v where k='filho'),(select id from t.u where k='mae'),false); select t.as('mae'); select t.eq((select count(*) from public.students),0::bigint,'professor bloqueou o acesso');
+select t.as('prof'); select public.authorize_account((select id from t.v where k='filho'),(select id from t.u where k='mae'),true);
+
+select t.as('adulto'); select t.nega($$select public.save_history((select id from t.v where k='adulto'),'{"trained":false}')$$,'mudar a experiência depois da avaliação');
+select t.as('prof'); select public.review_belt((select id from t.v where k='adulto'),'azul',1,'2020-01-01','José Lima (Gracie Goiânia)'); select t.eq((select belt||degree||belt_since from public.students where id=(select id from t.v where k='adulto')),'azul12020-01-01','professor corrige e a faixa vai para a ficha'); select t.eq((select count(*) from public.graduations where student_id=(select id from t.v where k='adulto')),1::bigint,'sem graduação repetida');
+
 -- isolamento entre alunos
 select t.as('adulto'); select t.eq((select count(*) from public.students),1::bigint,'aluno vê só o próprio cadastro');
 select t.eq((select count(*) from public.doc_requests),3::bigint,'aluno recebeu 3 documentos');
@@ -46,7 +71,7 @@ select t.eq((select count(*) from public.profiles),1::bigint,'aluno não vê out
 
 -- professor: tudo menos financeiro
 select t.as('prof'); select t.eq((select count(*) from public.students),2::bigint,'professor vê alunos');
-update public.students set status='ativo'; select t.eq((select count(*) from public.students where status='ativo'),2::bigint,'professor aprova alunos');
+
 select t.eq((select count(*) from public.plans),0::bigint,'professor não vê planos'); select t.nega($$insert into public.charges(student_id,description,amount,due_date) select id,'x',1,t.hoje() from t.v limit 1$$,'professor criar cobrança');
 select t.nega($$select public.finance_report(t.hoje(),t.hoje())$$,'professor ver relatório financeiro'); select t.nega($$select public.generate_payroll(t.hoje())$$,'professor gerar folha');
 select t.nega($$select public.set_access((select id from t.u where k='prof'),'senior','{}',true)$$,'professor se promover'); select t.eq(public.dashboard() ? 'financeiro', false,'painel do professor sem financeiro');
@@ -94,7 +119,8 @@ reset role; select t.nega($$update public.doc_requests set body='x' where status
 -- código de vínculo
 select t.as('prof'); insert into public.students(full_name,status,birth_date) values ('Lia Teste','ativo',t.hoje() - 3000); reset role; insert into t.v select 'lia', id from public.students where full_name='Lia Teste'; create table t.c as select link_code from public.students where full_name='Lia Teste'; grant select on t.c to authenticated; set role authenticated;
 select t.as('outro'); select t.eq(public.link_student((select link_code from t.c)) like '%responsável%',true,'adulto não assume conta de menor');
-select t.as('mae'); select t.eq(public.link_student('XXXX') like 'Código não%',true,'código errado'); select t.eq(public.link_student((select link_code from t.c)),'ok','responsável vincula por código'); select t.eq((select count(*) from public.students),2::bigint,'responsável vê os dois filhos');
+select t.as('mae'); select t.eq(public.link_student('XXXX') like 'Código não%',true,'código errado'); select t.eq(public.link_student((select link_code from t.c)),'ok','responsável vincula por código'); select t.eq((select count(*) from public.students),1::bigint,'conta ligada por código espera autorização');
+select t.as('prof'); select t.eq((select count(*) from public.notifications where user_id=auth.uid() and title='Conta para autorizar'),1::bigint,'professor é avisado'); select public.authorize_account((select id from t.v where k='lia'),(select id from t.u where k='mae'),true); select t.as('mae'); select t.eq((select count(*) from public.students),2::bigint,'responsável vê os dois filhos');
 select t.as('outro'); select t.eq(public.link_student((select link_code from t.c)) like 'Código não%',true,'código usado não vale de novo');
 
 -- conta bloqueada

@@ -16,6 +16,12 @@ Para publicar uma mudança: `npm ci`, `npm run build` e `node ferramentas/public
 2. No menu, toque no seu nome (no celular: **Mais** e depois o seu nome). Em "Ativar como dono da academia", digite o código de ativação que você recebeu.
 3. O código vale uma única vez. A conta passa a ser de professor sênior e ninguém consegue rebaixá-la.
 
+## Autorização das contas dos alunos
+
+A conta de aluno ou responsável só abre depois que um professor autoriza. Até lá, a pessoa vê apenas a tela "Aguardando autorização". Os pedidos ficam em **Alunos > Para aprovar**: aprovar a matrícula já libera a conta, e quem entrou com o código da academia aparece como "Conta para autorizar". Para tirar o acesso depois, abra o aluno, aba **Dados e acesso**, e toque em **Bloquear acesso**. Só professor e professor sênior autorizam.
+
+Logo depois do cadastro, a pessoa responde se já treinou jiu-jitsu: faixa, graus, data da última graduação, professor, academia de origem e, se quiser, a foto do certificado. Ao aprovar, o professor confirma ou corrige a faixa. Só a faixa conferida vai para a ficha e para o histórico.
+
 ## 3. Configurar antes de usar
 
 - **Financeiro > Pix e lembretes:** chave Pix, nome do recebedor e mensagens de cobrança.
