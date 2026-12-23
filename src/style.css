@@ -70,3 +70,4 @@ dialog{border:1px solid var(--ln2);background:var(--s1);color:var(--tx);padding:
 
 .fim{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:14px 0}.fim>svg{color:var(--gold)}.passo{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--ln)}.passo>span:nth-child(2){flex:1 1 220px}
 @media(max-width:640px){.tabs{flex-wrap:wrap;overflow:visible;gap:0}.tabs button{padding:9px 11px}.li.pg,.li:has(>.grow~*~*){flex-wrap:wrap}.li.pg>.grow,.li:has(>.grow~*~*)>.grow{flex:1 1 calc(100% - 60px)}.li.pg>.grow small{white-space:normal}.li.pg>b{margin-right:auto}}
+form.col>h3{margin-top:14px}

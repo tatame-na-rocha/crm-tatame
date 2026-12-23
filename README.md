@@ -60,6 +60,10 @@ No painel do Supabase, em Edge Functions > Secrets, cadastre:
 | `OPENAI_API_KEY` | conversar com a IA (modelo `gpt-5.4-mini`; troque com `OPENAI_MODEL`) | pago por uso |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE` | WhatsApp automático pela API oficial da Meta | pago por mensagem |
 
+### Planos por idade
+
+Cada plano pode ter idade mínima e máxima. O aluno vê o valor ao se cadastrar e, quando é aprovado, entra sozinho no plano da idade dele, com o vencimento definido em Financeiro > Pix e lembretes. O financeiro recebe um aviso para ajustar bolsa ou desconto. Quem faz aniversário e sai da faixa aparece no Financeiro para trocar de plano: a troca nunca é automática.
+
 ### Comprovantes
 
 O aluno envia o comprovante em Pagamentos e a função `comprovante` o lê com a OpenAI (modelo `gpt-5.4`; troque com `OPENAI_MODEL_COMPROVANTE`). A IA só transcreve. Quem decide são as regras do banco (`proof_apply`): Pix concluído, não agendado, valor igual ao devido, recebedor igual ao cadastrado em Pix, data depois da cobrança, ID do Pix válido e com a mesma data, nunca usado em outra cobrança e sem sinal de edição. Se algo não bate, vai para "Para conferir". Um comprovante forjado com perfeição só se descobre no extrato: confira de vez em quando as baixas marcadas como "Automática".

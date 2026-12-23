@@ -216,3 +216,21 @@ set role authenticated; select t.as('adulto'); select t.eq((select count(*) from
 select t.as('mae'); select t.nega($$select public.proof_access((select id from public.charges limit 1)) from (select 1) q where true$$,'outra conta enviar comprovante');
 select t.as('func'); select t.eq((select count(*) from public.payment_proofs),0::bigint,'recepção sem financeiro não vê comprovantes'); select t.as('fin'); select t.eq((select count(*)>10 from public.payment_proofs),true,'financeiro vê as análises');
 reset role;
+
+-- 016: ficha da academia e plano pela idade
+reset role; update public.plans set active = false;
+insert into public.plans(name,amount,min_age,max_age) values ('Mensalidade Kids',60,3,7),('Mensalidade Infantojuvenil',60,8,14),('Mensalidade Adolescentes',60,15,17),('Mensalidade Adultos',120,18,null);
+insert into public.students(full_name,birth_date,status) select 'Idade '||a, (t.hoje() - make_interval(years => a))::date, 'ativo' from unnest(array[2,3,7,8,14,15,17,18,60]) a;
+insert into public.students(full_name,birth_date,status) values ('Idade vespera', (t.hoje() - interval '18 years' + interval '1 day')::date, 'ativo'), ('Idade pendente', '2000-01-01', 'pendente'), ('Idade sem data', null, 'ativo');
+create temp table ip as select s.full_name n, p.name p, b.due_day d, b.start_month m, s.id from public.students s left join public.subscriptions b on b.student_id = s.id and b.active left join public.plans p on p.id = b.plan_id where s.full_name like 'Idade %'; grant select on ip to public;
+select t.eq((select string_agg(coalesce(p,'nenhum'),',' order by substr(n,7)::int) from ip where n ~ '\d$'), 'nenhum,Mensalidade Kids,Mensalidade Kids,Mensalidade Infantojuvenil,Mensalidade Infantojuvenil,Mensalidade Adolescentes,Mensalidade Adolescentes,Mensalidade Adultos,Mensalidade Adultos', 'plano certo para cada idade');
+select t.eq((select p from ip where n = 'Idade vespera'), 'Mensalidade Adolescentes', 'na véspera dos 18 ainda é adolescente');
+select t.eq((select count(*)::int from ip where n in ('Idade pendente','Idade sem data') and p is not null), 0, 'pendente ou sem nascimento não ganha plano');
+select t.eq((select bool_and((m + (d-1)) >= t.hoje()) from ip where p is not null), true, 'primeira mensalidade não nasce vencida');
+update public.students set status = 'ativo' where full_name = 'Idade pendente'; select t.eq((select count(*)::int from public.subscriptions where student_id = (select id from ip where n = 'Idade pendente') and active), 1, 'aprovado entra no plano');
+update public.students set status = 'trancado' where full_name = 'Idade pendente'; update public.students set status = 'ativo' where full_name = 'Idade pendente'; select t.eq((select count(*)::int from public.subscriptions where student_id = (select id from ip where n = 'Idade pendente')), 1, 'voltar do trancamento não repete o plano');
+update public.settings set value = value || '{"auto_plano":false}' where key = 'cobranca'; insert into public.students(full_name,birth_date,status) values ('Desligado Auto','2000-01-01','ativo'); select t.eq((select count(*)::int from public.subscriptions b join public.students s on s.id = b.student_id where s.full_name = 'Desligado Auto'), 0, 'com a opção desligada não define plano');
+update public.settings set value = value || '{"auto_plano":true}' where key = 'cobranca';
+set role authenticated; select t.as('adulto'); select t.eq((select count(*)::int from public.plan_prices()), 4, 'aluno vê os valores por idade');
+select public.update_my_student((select id from t.v where k='adulto'),'{"profession":"Pintor","has_health":true,"health":"Joelho"}'); select t.eq((select profession||has_health||health from public.students where id = (select id from t.v where k='adulto')),'PintortrueJoelho','aluno preenche profissão e restrição');
+select t.as('mae'); select t.eq((select role from public.profiles where id = auth.uid()),'responsavel','conta comum'); select t.nega($$insert into public.plans(name,amount) values ('x',1)$$,'responsável criar plano');
