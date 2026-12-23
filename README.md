@@ -57,7 +57,7 @@ No painel do Supabase, em Edge Functions > Secrets, cadastre:
 | Nome | Para quê | Custo |
 |---|---|---|
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | enviar e-mails pelo Gmail da academia (senha de app do Google) | grátis, cerca de 500 por dia |
-| `ANTHROPIC_API_KEY` | conversar com a IA | pago por uso |
+| `OPENAI_API_KEY` | conversar com a IA (modelo `gpt-5.4-mini`; troque com `OPENAI_MODEL`) | pago por uso |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE` | WhatsApp automático pela API oficial da Meta | pago por mensagem |
 
 Sem o WhatsApp oficial, as mensagens ficam na fila e a equipe envia uma a uma por um botão. Sem a chave da IA, a página de IA continua mostrando a análise automática.
