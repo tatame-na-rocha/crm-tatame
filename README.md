@@ -64,6 +64,10 @@ No painel do Supabase, em Edge Functions > Secrets, cadastre:
 
 Cada plano pode ter idade mínima e máxima. O aluno vê o valor ao se cadastrar e, quando é aprovado, entra sozinho no plano da idade dele, com o vencimento definido em Financeiro > Pix e lembretes. O financeiro recebe um aviso para ajustar bolsa ou desconto. Quem faz aniversário e sai da faixa aparece no Financeiro para trocar de plano: a troca nunca é automática.
 
+### Taxa de graduação
+
+Em Financeiro > Taxa de faixa ficam os valores por faixa e por grau, quem está perto de graduar, os isentos e as taxas pagas. A cobrança usa o mesmo Pix, lembretes e comprovante da mensalidade. Isentar não avisa o aluno e pode virar cobrança depois. A opção de cobrar sozinho quando o aluno está perto vem desligada, para não estragar surpresa. Só quem tem acesso ao financeiro vê isso; quando um professor sem esse acesso gradua alguém, o financeiro recebe um aviso.
+
 ### Comprovantes
 
 O aluno envia o comprovante em Pagamentos e a função `comprovante` o lê com a OpenAI (modelo `gpt-5.4`; troque com `OPENAI_MODEL_COMPROVANTE`). A IA só transcreve. Quem decide são as regras do banco (`proof_apply`): Pix concluído, não agendado, valor igual ao devido, recebedor igual ao cadastrado em Pix, data depois da cobrança, ID do Pix válido e com a mesma data, nunca usado em outra cobrança e sem sinal de edição. Se algo não bate, vai para "Para conferir". Um comprovante forjado com perfeição só se descobre no extrato: confira de vez em quando as baixas marcadas como "Automática".
