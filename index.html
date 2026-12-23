@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tatame na Rocha | Sistema</title>
+<script>
+// logo depois de publicar, a página pode pedir um arquivo da versão anterior: tenta de novo sozinha
+addEventListener("error", function (e) { var t = e.target; if (!t || (t.tagName !== "SCRIPT" && t.tagName !== "LINK")) return;
+  var n = Number(sessionStorage.getItem("tentativas") || 0); if (n < 15) { sessionStorage.setItem("tentativas", n + 1); setTimeout(function () { location.reload(); }, 2000); } }, true);
+addEventListener("load", function () { if (document.getElementById("root").childElementCount) sessionStorage.removeItem("tentativas"); });
+</script>
 <meta name="theme-color" content="#0B0B0B"><meta name="robots" content="noindex">
 <link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="manifest" href="./manifest.webmanifest">
 </head>
