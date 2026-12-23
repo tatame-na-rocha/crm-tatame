@@ -72,8 +72,6 @@ create policy meu on public.attendance for select to authenticated using (studen
 create policy meu on public.faces for select to authenticated using (student_id in (select private.my_students()));
 create policy meu on public.charges for select to authenticated using (student_id in (select private.my_students()));
 create policy meu on public.subscriptions for select to authenticated using (student_id in (select private.my_students()));
-create policy meu on public.plans for select to authenticated using (active or id in (select plan_id from public.subscriptions where student_id in (select private.my_students())));
-drop policy meu on public.plans;
 create policy meu on public.plans for select to authenticated using (id in (select plan_id from public.subscriptions where student_id in (select private.my_students())));
 create policy todos on public.classes for select to authenticated using (true);
 create policy todos on public.schedules for select to authenticated using (true);
