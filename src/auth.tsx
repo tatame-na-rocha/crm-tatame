@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session } from "@supabase/supabase-js";
 import { Eye, EyeOff } from "lucide-react";
 import { sb, run, call, errMsg, type Row } from "./lib";
-import { Field, useAct } from "./ui";
+import { Field, Tel, useAct } from "./ui";
+import { checkTel } from "./tel";
 
 type Ctx = { user: Row; can: (area: string, act?: "view" | "edit") => boolean; staff: boolean; academy: Row; refresh: () => Promise<void> };
 const C = createContext<Ctx>(null!); export const useAuth = () => useContext(C);
@@ -36,7 +37,7 @@ function Login() {
     <section className="in"><form onSubmit={go}>
       <div className="modo" role="group" aria-label="Entrar ou criar conta"><button type="button" aria-pressed={mode === "in"} onClick={() => swap("in")}>Entrar</button><button type="button" aria-pressed={mode === "up"} onClick={() => swap("up")}>Criar conta</button></div>
       {mode === "up" && <><div className="pick"><button type="button" className={f.tipo === "aluno" ? "on" : ""} aria-pressed={f.tipo === "aluno"} onClick={() => set({ ...f, tipo: "aluno" })}><b>Sou aluno</b><small>Tenho 18 anos ou mais</small></button><button type="button" className={f.tipo === "responsavel" ? "on" : ""} aria-pressed={f.tipo === "responsavel"} onClick={() => set({ ...f, tipo: "responsavel" })}><b>Sou responsável por aluno</b><small>Cuido da conta de um ou mais alunos menores de idade</small></button></div>
-        <Field label="Seu nome completo"><input required minLength={3} autoComplete="name" value={f.nome ?? ""} onChange={(e) => set({ ...f, nome: e.target.value })} /></Field><Field label="Celular com DDD"><input required inputMode="tel" autoComplete="tel" value={f.tel ?? ""} onChange={(e) => set({ ...f, tel: e.target.value })} /></Field></>}
+        <Field label="Seu nome completo"><input required minLength={3} autoComplete="name" value={f.nome ?? ""} onChange={(e) => set({ ...f, nome: e.target.value })} /></Field><Tel o={f} set={set} k="tel" label="Celular com DDD" required autoComplete="tel-national" /></>}
       <Field label="E-mail"><input type="email" required autoComplete="email" value={f.email ?? ""} onChange={(e) => set({ ...f, email: e.target.value })} /></Field>
       <div className="pw"><Field label="Senha" hint={mode === "up" ? "Pelo menos 8 caracteres" : undefined}><input type={ver ? "text" : "password"} required autoComplete={mode === "in" ? "current-password" : "new-password"} value={f.pw ?? ""} onChange={(e) => set({ ...f, pw: e.target.value })} /></Field><button type="button" aria-label={ver ? "Esconder" : "Mostrar"} aria-pressed={ver} onClick={() => setVer(!ver)}>{ver ? <EyeOff size={20} /> : <Eye size={20} />}</button></div>
       <button className="btn pri" type="submit" disabled={busy}>{busy ? "Aguarde…" : mode === "in" ? "Entrar" : "Criar minha conta"}</button>
@@ -48,7 +49,7 @@ function Login() {
 export function MyAccount({ onClose }: { onClose?: () => void }) {
   const { user, refresh } = useAuth(); const [f, set] = useState<Row>({ n: user.full_name, p: user.phone ?? "", pw: "", code: "" }); const { busy, act } = useAct(); const [free, setFree] = useState(false);
   useEffect(() => { sb.rpc("owner_exists").then(({ data }) => setFree(data === false)); }, []);
-  return <><div className="form"><Field label="Nome"><input value={f.n} onChange={(e) => set({ ...f, n: e.target.value })} /></Field><Field label="Celular"><input value={f.p} onChange={(e) => set({ ...f, p: e.target.value })} /></Field><Field label="E-mail de acesso"><input value={user.email} disabled /></Field><Field label="Nova senha" hint="Deixe vazio para manter"><input type="password" autoComplete="new-password" value={f.pw} onChange={(e) => set({ ...f, pw: e.target.value })} /></Field></div>
-    <div className="row end"><button className="btn pri" disabled={busy} onClick={() => act(async () => { if (f.pw && f.pw.length < 8) throw new Error("A senha precisa ter pelo menos 8 caracteres."); await run(sb.rpc("update_me", { p_name: f.n, p_phone: f.p })); if (f.pw) { const { error } = await sb.auth.updateUser({ password: f.pw }); if (error) throw error; } await refresh(); onClose?.(); }, "Conta atualizada.")}>Salvar</button></div>
+  return <><div className="form"><Field label="Nome"><input value={f.n} onChange={(e) => set({ ...f, n: e.target.value })} /></Field><Tel o={f} set={set} k="p" label="Celular" /><Field label="E-mail de acesso"><input value={user.email} disabled /></Field><Field label="Nova senha" hint="Deixe vazio para manter"><input type="password" autoComplete="new-password" value={f.pw} onChange={(e) => set({ ...f, pw: e.target.value })} /></Field></div>
+    <div className="row end"><button className="btn pri" disabled={busy} onClick={() => act(async () => { if (f.pw && f.pw.length < 8) throw new Error("A senha precisa ter pelo menos 8 caracteres."); checkTel(f.p); await run(sb.rpc("update_me", { p_name: f.n, p_phone: f.p })); if (f.pw) { const { error } = await sb.auth.updateUser({ password: f.pw }); if (error) throw error; } await refresh(); onClose?.(); }, "Conta atualizada.")}>Salvar</button></div>
     {free && <div className="card"><h3>Ativar como dono da academia</h3><div className="row"><input className="grow" placeholder="Código de ativação" value={f.code} onChange={(e) => set({ ...f, code: e.target.value })} /><button className="btn pri" disabled={busy || !f.code} onClick={() => act(async () => { await run(sb.rpc("claim_owner", { code: f.code })); await refresh(); location.hash = "#/"; onClose?.(); }, "Pronto! Você é o proprietário e tem acesso a tudo.")}>Ativar</button></div></div>}</>;
 }

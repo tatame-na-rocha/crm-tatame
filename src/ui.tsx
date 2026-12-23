@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { X, Inbox } from "lucide-react";
 import { errMsg, photoUrl, type Row } from "./lib";
+import { maskTel, telErr } from "./tel";
 
 const ToastCtx = createContext<(m: string, bad?: boolean) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
@@ -29,6 +30,16 @@ export const Field = ({ label, hint, children, w }: { label: string; hint?: stri
 /** campo ligado a um objeto de formulário */
 export function In({ o, set, k, label, type = "text", hint, w, ...p }: { o: Row; set: (r: Row) => void; k: string; label: string; type?: string; hint?: string; w?: boolean } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value">) {
   return <Field label={label} hint={hint} w={w}><input type={type} value={o[k] ?? ""} onChange={(e) => set({ ...o, [k]: e.target.value })} {...p} /></Field>;
+}
+/** telefone com máscara e conferência do DDD. "fixo" aceita também telefone fixo. */
+export function Tel({ o, set, k, label, hint, w, fixo, ...p }: { o: Row; set: (r: Row) => void; k: string; label: string; hint?: string; w?: boolean; fixo?: boolean } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value">) {
+  const el = useRef<HTMLInputElement>(null), pos = useRef<number | null>(null); const [saiu, setSaiu] = useState(false); const v = maskTel(o[k]), err = telErr(v, fixo);
+  useEffect(() => { el.current?.setCustomValidity(err); }, [err]);
+  useLayoutEffect(() => { if (pos.current === null || !el.current) return; let i = 0, n = pos.current; pos.current = null; while (n > 0 && i < v.length) if (/\d/.test(v[i++])) n--; el.current.setSelectionRange(i, i); });
+  const muda = (e: React.ChangeEvent<HTMLInputElement>) => { let r = e.target.value; const c = e.target.selectionStart ?? r.length; let n = r.slice(0, c).replace(/\D/g, "").length; const d = r.replace(/\D/g, "");
+    if (r.length < v.length && d && d === v.replace(/\D/g, "") && n > 0) { r = d.slice(0, n - 1) + d.slice(n); n--; } // apagou só o parêntese ou o traço: apaga o número ao lado
+    if (c < e.target.value.length) pos.current = n; set({ ...o, [k]: maskTel(r, v) }); };
+  return <Field label={label} hint={saiu && err ? undefined : hint} w={w}><input ref={el} type="tel" inputMode="tel" placeholder="(62) 99999-9999" value={v} onChange={muda} onBlur={() => setSaiu(true)} aria-invalid={saiu && !!err} {...p} />{saiu && err && <small className="err">{err}</small>}</Field>;
 }
 export function Sel({ o, set, k, label, opts, w, hint, ...p }: { o: Row; set: (r: Row) => void; k: string; label: string; opts: [string, string][]; w?: boolean; hint?: string } & Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "onChange" | "value">) {
   return <Field label={label} w={w} hint={hint}><select value={o[k] ?? ""} onChange={(e) => set({ ...o, [k]: e.target.value })} {...p}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>;
