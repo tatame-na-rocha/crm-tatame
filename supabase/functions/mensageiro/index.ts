@@ -29,6 +29,7 @@ Deno.serve(async (req) => {
   if (!allowed) return json({ error: "Sem permissão." }, 403);
 
   const gmail = env("GMAIL_USER") && env("GMAIL_APP_PASSWORD"), zap = env("WHATSAPP_TOKEN") && env("WHATSAPP_PHONE_ID") && env("WHATSAPP_TEMPLATE");
+  if ((await req.json().catch(() => ({})))?.estado) return json({ email: !!gmail, whatsapp: !!zap, ia: !!env("OPENAI_API_KEY") });
   const out = { email: gmail ? "ligado" : "sem configuração", whatsapp: zap ? "ligado" : "sem configuração", enviados: 0, erros: 0 };
   const { data: ac } = await db.from("settings").select("value").eq("key", "academia").single();
   const nome = ac?.value?.nome ?? "Academia";

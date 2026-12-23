@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Send } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { all, call, fdt, run, sb, useQ, wa, type Row } from "../lib";
 import { Channels, Empty, Field, Head, In, Q, Status, Tabs, useAct } from "../ui";
@@ -12,7 +13,7 @@ export function NoticeForm({ init, onDone }: { init?: Row; onDone?: () => void }
     <In o={f} set={set} k="title" label="Título" required minLength={2} /><Field label="Mensagem" hint="{nome} vira o primeiro nome do aluno"><textarea required minLength={2} value={f.body} onChange={(e) => set({ ...f, body: e.target.value })} /></Field><Channels value={f.ch} onChange={(ch) => set({ ...f, ch })} /><button className="btn pri" disabled={busy} style={{ alignSelf: "start" }}><Send size={17} />Enviar aviso</button></form>;
 }
 export default function Avisos() {
-  const { can } = useAuth(); const ed = can("avisos", "edit"); const [tab, setTab] = useState(ed ? "novo" : "fila"); const [st, setSt] = useState("pendente"); const [ch, setCh] = useState(""); const { busy, act } = useAct();
+  const { can } = useAuth(); const ed = can("avisos", "edit"); const [sp] = useSearchParams(); const [tab, setTab] = useState(sp.get("a") ?? (ed ? "novo" : "fila")); const [st, setSt] = useState("pendente"); const [ch, setCh] = useState(sp.get("c") ?? ""); const { busy, act } = useAct();
   const hist = useQ(() => run(sb.from("notices").select("*").order("created_at", { ascending: false }).limit(60)) as Promise<Row[]>);
   const fila = useQ(() => { let q = sb.from("outbox").select("*").eq("status", st).order("created_at", { ascending: st === "pendente" }).limit(200); if (ch) q = q.eq("channel", ch); return run(q) as Promise<Row[]>; }, [st, ch]);
   const upd = (id: string, status: string) => act(async () => { await run(sb.from("outbox").update({ status, sent_at: status === "enviado" ? new Date().toISOString() : null }).eq("id", id)); await fila.reload(); });

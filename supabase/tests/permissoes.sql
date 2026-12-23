@@ -175,3 +175,44 @@ reset role;
 -- aniversário 29/02
 update public.students set birth_date='2000-02-29' where full_name='Carlos Souza';
 select t.eq((select count(*) from private.birthdays(366) where nome='Carlos Souza'),1::bigint,'aniversário de 29/02');
+
+-- comprovante: baixa automática só quando tudo confere
+create table t.p(k text, id uuid); grant all on t.p to authenticated;
+create function t.prova(p_desc text, p_hash text, muda jsonb default '{}') returns text language plpgsql as $$ declare c public.charges; r jsonb; x jsonb; begin
+  select * into c from public.charges where description = p_desc;
+  r := public.proof_start(c.id, (select id from t.u where k='adulto'), c.student_id || '/x.png', p_hash); if r ? 'erro' then return r->>'erro'; end if;
+  x := jsonb_build_object('legivel',true,'e_comprovante',true,'tipo','pix','situacao','concluido','valor',100,'data',t.hoje(),'hora','10:05','id_transacao','E12345678' || to_char(t.hoje(),'YYYYMMDD') || '1305' || rpad(p_hash,11,'x'),
+    'recebedor_nome','TATAME NA ROCHA LTDA','recebedor_chave','***','pagador_nome','Carlos '||p_hash,'sinais_de_edicao','[]'::jsonb) || muda;
+  return public.proof_apply((r->>'id')::uuid, x)->>'resultado'; end $$;
+update public.settings set value = '{"chave":"+5562999990000","nome":"Tatame na Rocha","cidade":"Anapolis"}' where key='pix';
+update public.settings set value = value || '{"auto_baixa":true}' where key='cobranca';
+insert into public.charges(student_id,description,amount,due_date) select v.id, 'P'||n, 100, t.hoje()+3 from t.v v, generate_series(1,16) n where v.k='adulto';
+select t.eq(t.prova('P1','h1'),'aprovado','comprovante certo dá baixa');
+select t.eq((select status||paid_amount||auto_paid||(paid_at=t.hoje()) from public.charges where description='P1'),'pago100.00truetrue','cobrança paga com valor e data');
+select t.eq(t.prova('P1','h1b'),'Esta cobrança já foi encerrada.','não reabre cobrança paga');
+select t.eq(t.prova('P2','h1'),'conferir','mesmo arquivo em outra cobrança');
+select t.eq(t.prova('P3','h3',jsonb_build_object('id_transacao',(select lower(e2e) from public.payment_proofs where file_hash='h1' and result='aprovado'))),'conferir','mesmo ID em outra cobrança');
+select t.eq(t.prova('P4','h4','{"situacao":"agendado"}'),'agendado','agendamento não dá baixa'); select t.eq((select status from public.charges where description='P4'),'aberto','agendamento volta para em aberto');
+select t.eq(t.prova('P4','h4b',jsonb_build_object('data',t.hoje()+2)),'agendado','data futura é agendamento');
+select t.eq(t.prova('P4','h4c'),'aprovado','depois do agendamento, o comprovante real dá baixa');
+select t.eq(t.prova('P5','h5','{"valor":50}'),'conferir','valor menor'); select t.eq((select status from public.charges where description='P5'),'informado','valor menor fica para conferir');
+select t.eq(t.prova('P6','h6','{"recebedor_nome":"Joao da Silva","recebedor_chave":"joao@x.com"}'),'conferir','outro recebedor');
+select t.eq(t.prova('P7','h7','{"id_transacao":null}'),'conferir','sem ID do Pix');
+select t.eq(t.prova('P8','h8',jsonb_build_object('id_transacao','E12345678202601011305abcdefghijk')),'conferir','data do ID não bate');
+select t.eq(t.prova('P9','h9',jsonb_build_object('data',t.hoje()-5,'id_transacao','E12345678'||to_char(t.hoje()-5,'YYYYMMDD')||'1305abcdefghijk')),'conferir','comprovante anterior à cobrança');
+select t.eq(t.prova('P10','h10','{"sinais_de_edicao":["fonte diferente no valor"]}'),'conferir','sinal de edição');
+select t.eq(t.prova('P11','h11','{"e_comprovante":false}'),'ilegivel','foto qualquer'); select t.eq((select status from public.charges where description='P11'),'aberto','foto qualquer não muda a cobrança');
+select t.eq(t.prova('P12','h12','{"recebedor_nome":"Fulano","recebedor_chave":"(62) 99999-0000"}'),'aprovado','confere pela chave Pix');
+select t.eq(t.prova('P13','h13','{"falha":"x"}'),'conferir','IA fora do ar vai para conferência');
+update public.charges set manual=true where description='P14'; select t.eq(t.prova('P14','h14'),'conferir','baixa desfeita não volta sozinha');
+update public.settings set value = value || '{"auto_baixa":false}' where key='cobranca'; select t.eq(t.prova('P15','h15'),'conferir','baixa automática desligada'); update public.settings set value = value || '{"auto_baixa":true}' where key='cobranca';
+select t.eq(private.payee_ok('{"nome":"Tatame na Rocha","chave":"12345678901"}','TATAME DA SILVA','***.456.789-**'),false,'nome parecido não basta');
+-- lembretes: repete depois do último dia e para quando o aluno avisa
+update public.charges set status='aberto', informed_at=null, due_date=t.hoje()-17 where description='P16'; update public.settings set value=value||'{"dias":[-3,0,1,5,10],"repetir":7}' where key='cobranca';
+select private.daily_jobs(); select t.eq((select count(*)>0 from public.notifications where dedupe like 'cob:'||(select id from public.charges where description='P16')||':17%'),true,'cobra de novo a cada 7 dias'); select t.eq((select count(*)>0 from public.notifications where body like '%/meu/pagamentos%' and kind='cobranca'),true,'mensagem leva o link de pagamento');
+set role authenticated; select t.as('adulto'); select public.inform_payment((select id from public.charges where description='P16'),null); reset role;
+select t.eq((select count(*) from public.outbox where status='pendente' and dedupe like 'cob:'||(select id from public.charges where description='P16')||':%'),0::bigint,'avisou que pagou: lembrete parado');
+set role authenticated; select t.as('adulto'); select t.eq((select count(*) from public.payment_proofs),0::bigint,'aluno não vê a análise'); select t.nega($$select public.proof_apply(gen_random_uuid(),'{}')$$,'aluno aprovar comprovante'); select t.eq(public.proof_access((select id from public.charges where description='P5')) is not null,true,'aluno envia o próprio comprovante');
+select t.as('mae'); select t.nega($$select public.proof_access((select id from public.charges limit 1)) from (select 1) q where true$$,'outra conta enviar comprovante');
+select t.as('func'); select t.eq((select count(*) from public.payment_proofs),0::bigint,'recepção sem financeiro não vê comprovantes'); select t.as('fin'); select t.eq((select count(*)>10 from public.payment_proofs),true,'financeiro vê as análises');
+reset role;

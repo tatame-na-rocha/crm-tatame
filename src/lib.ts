@@ -79,3 +79,27 @@ export function pixCode(p: { chave: string; nome: string; cidade: string; valor:
   let c = 0xffff; for (const ch of s) { c ^= ch.charCodeAt(0) << 8; for (let i = 0; i < 8; i++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; }
   return s + c.toString(16).toUpperCase().padStart(4, "0");
 }
+
+/** envia o comprovante e devolve o resultado da análise automática */
+export async function sendProof(c: Row, file: File): Promise<Row> {
+  if (!["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(file.type)) throw new Error("Envie uma foto (JPG ou PNG) ou o PDF do banco.");
+  if (file.size > 8e6) throw new Error("O arquivo precisa ter até 8 MB.");
+  const path = `${c.student_id}/${c.id}-${Date.now()}.${file.type === "application/pdf" ? "pdf" : file.type.split("/")[1]}`;
+  await run(sb.storage.from("comprovantes").upload(path, file, { contentType: file.type }));
+  return call("comprovante", { cobranca: c.id, arquivo: path });
+}
+
+const dv = (n: string, pesos: number[]) => { const r = [...n].reduce((a, c, i) => a + (c.charCodeAt(0) - 48) * pesos[i], 0) % 11; return r < 2 ? 0 : 11 - r; };
+export const cpfValido = (v: string) => { const c = v.replace(/\D/g, ""); return c.length === 11 && !/^(\d)\1+$/.test(c) && dv(c.slice(0, 9), [10, 9, 8, 7, 6, 5, 4, 3, 2]) === +c[9] && dv(c.slice(0, 10), [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]) === +c[10]; };
+const cnpjValido = (c: string) => { const p = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]; return /^[A-Z0-9]{12}\d{2}$/.test(c) && !/^(.)\1+$/.test(c) && dv(c.slice(0, 12), p) === +c[12] && dv(c.slice(0, 13), [6, ...p]) === +c[13]; };
+export const PIX_TIPOS: [string, string][] = [["", "Escolha"], ["celular", "Celular"], ["cpf", "CPF"], ["cnpj", "CNPJ"], ["email", "E-mail"], ["aleatoria", "Chave aleatória"]];
+/** deixa a chave no formato que o QR Code exige, ou explica o erro */
+export function pixKey(tipo: string, v: string): string {
+  const t = v.trim(), d = t.replace(/\D/g, "");
+  if (tipo === "celular") { const n = d.length > 11 && d.startsWith("55") ? d.slice(2) : d; if (!/^[1-9]\d9\d{8}$/.test(n)) throw new Error("Confira o celular da chave Pix: DDD e 9 dígitos."); return "+55" + n; }
+  if (tipo === "cpf") { if (!cpfValido(t)) throw new Error("Este CPF não é válido."); return d; }
+  if (tipo === "cnpj") { const c = t.toUpperCase().replace(/[^A-Z0-9]/g, ""); if (!cnpjValido(c)) throw new Error("Este CNPJ não é válido."); return c; }
+  if (tipo === "email") { if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t)) throw new Error("Este e-mail não é válido."); return t.toLowerCase(); }
+  if (tipo === "aleatoria") { if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(t)) throw new Error("A chave aleatória tem 36 caracteres, com traços. Copie de novo no app do banco."); return t.toLowerCase(); }
+  throw new Error("Escolha o tipo da chave Pix.");
+}
