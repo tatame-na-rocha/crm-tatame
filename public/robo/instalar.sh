@@ -22,8 +22,8 @@ cat > $PASTA/atualizar.sh <<A
 #!/bin/bash
 # baixa a versão publicada no CRM; se algo falhar, a atual continua rodando
 set -euo pipefail; export PATH=$PASTA/node/bin:\$PATH; N=$PASTA/novo; rm -rf \$N; mkdir \$N; cd \$N
-for f in robo.mjs package.json package-lock.json; do curl -fsSL "$ORIGEM/\$f" -o \$f; done
-if [ -d $PASTA/app/node_modules ] && cat robo.mjs package-lock.json | cmp -s - <(cat $PASTA/app/robo.mjs $PASTA/app/package-lock.json); then rm -rf \$N; exit 0; fi
+for f in robo.mjs nucleo.mjs package.json package-lock.json; do curl -fsSL "$ORIGEM/\$f" -o \$f; done
+if [ -d $PASTA/app/node_modules ] && cat robo.mjs nucleo.mjs package-lock.json | cmp -s - <(cat $PASTA/app/robo.mjs $PASTA/app/nucleo.mjs $PASTA/app/package-lock.json); then rm -rf \$N; exit 0; fi
 npm ci --omit=dev --ignore-scripts --no-audit --no-fund --silent; node --check robo.mjs
 rm -rf $PASTA/antigo; mv $PASTA/app $PASTA/antigo; mv \$N $PASTA/app; systemctl try-restart robo-tatame
 A

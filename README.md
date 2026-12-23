@@ -66,11 +66,13 @@ Cada plano pode ter idade mínima e máxima. O aluno vê o valor ao se cadastrar
 
 ### WhatsApp da academia
 
-O robô (`public/robo/`) roda num servidor pequeno com Ubuntu, ligado a um chip separado pelo código de "Dispositivos conectados". Ele busca as mensagens no CRM, entrega no grupo e no privado e devolve o que chega; a função `whatsapp` guarda a conversa e responde com IA. Não é a API oficial: o WhatsApp pode bloquear o número, por isso nunca use o número principal.
+O robô roda na nuvem do próprio Supabase (função `robo`), ligado a um chip separado pelos "Dispositivos conectados". O banco acorda a função (`private.robo_acorda`), ela fica conectada por cerca de 2 minutos, entrega o que está na fila, devolve o que chega e passa a vez. De madrugada confere a cada 10 minutos. A sessão do chip fica em `private.robo_sessao`, e cada rodada recebe um token novo. A função `whatsapp` guarda a conversa e responde com IA. Não é a API oficial: o WhatsApp pode bloquear o número, por isso nunca use o número principal.
 
-Também roda de graça num celular Android com Termux (`celular.sh`), no próprio aparelho do chip; aí fica em `~/robo-tatame`, com o registro em `robo.log`. Se o aparelho parar por 30 minutos, a gestão recebe um aviso.
+Para não gastar o limite gratuito que mantém o CRM no ar, `private.robo_cheio` para o robô em 800 rodadas ou 5 mil mensagens recebidas por dia. Se ele ficar 30 minutos sem responder, a gestão recebe um aviso.
 
-Para instalar: WhatsApp > Conexão > Gerar comando, cole no Termux ou no terminal do servidor e leia o código com o celular do chip. O servidor guarda só o token do robô e a sessão do chip, em `/opt/robo-tatame`, e se atualiza sozinho de madrugada a partir do site do CRM. Para ver o que ele está fazendo: `journalctl -u robo-tatame -f`.
+Para conectar: WhatsApp > Conexão > Conectar o chip.
+
+Reserva, caso um dia seja preciso tirar o robô da nuvem: `public/robo/instalar.sh` instala o mesmo robô num servidor Ubuntu, em `/opt/robo-tatame`. O token vem de `robo_token()`, que também desliga o da nuvem. O miolo (`supabase/functions/robo/nucleo.mjs`) é o mesmo nos dois.
 
 Cobrança nunca vai para grupo (regra no banco). A IA não recebe valores devidos nem Pix: quando alguém pergunta, o banco manda a mensagem de cobrança só para o número cadastrado. As mensagens ficam guardadas por 180 dias.
 

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowUp, Copy } from "lucide-react";
+import { ArrowLeft, ArrowUp } from "lucide-react";
 import QR from "qrcode";
 import { useAuth } from "../auth";
+import { checkTel } from "../tel";
 import { fdt, pl, run, sb, useQ, type Row } from "../lib";
-import { Confirm, Empty, Field, Head, In, Q, Seg, Tabs, useAct } from "../ui";
+import { Confirm, Empty, Field, Head, In, Q, Seg, Tabs, Tel, useAct } from "../ui";
 
 const pausada = (c: Row) => !c.ia || (c.ia_volta_em && new Date(c.ia_volta_em) > new Date());
 /** repete a consulta enquanto a tela está aberta e visível */
@@ -13,7 +14,7 @@ const useRitmo = (fn: () => void, ms: number) => useEffect(() => { const i = set
 export default function WhatsApp() {
   const { can } = useAuth(); const cfg = can("config", "edit"); const [sp] = useSearchParams(); const [tab, setTab] = useState(sp.get("a") ?? "conv");
   const st = useQ(() => run(sb.rpc("robo_status")) as Promise<Row>); useRitmo(st.reload, tab === "conexao" ? 4000 : 30000); const s = st.data;
-  const tag = !s ? null : !s.instalado ? <span className="tag mut">Não instalado</span> : !s.vivo ? <span className="tag bad">Robô parado</span> : s.status === "conectado" ? <span className="tag good">Conectado</span> : s.status === "aguardando_qr" ? <span className="tag warn">Falta ler o código</span> : <span className="tag bad">Desconectado</span>;
+  const tag = !s ? null : !s.instalado ? <span className="tag mut">Não conectado</span> : s.status === "conectado" ? (s.vivo ? <span className="tag good">Conectado</span> : <span className="tag bad">Robô parado</span>) : (s.nuvem ? s.pareando : s.vivo) ? <span className="tag warn">Falta ler o código</span> : <span className="tag bad">Desconectado</span>;
   return <><Head title="WhatsApp" sub="O chip da academia manda os avisos no grupo e no privado, e a IA responde quem escreve.">{tag}</Head>
     {s && tab !== "conexao" && (!s.vivo || s.status !== "conectado") && <div className="note warn row sp" style={{ marginBottom: 16 }}><span>{s.instalado ? "O WhatsApp está fora do ar. As mensagens esperam na fila por até 2 dias." : "O chip ainda não foi ligado ao CRM."}</span>{cfg && <button className="btn sm" onClick={() => setTab("conexao")}>{s.instalado ? "Ver conexão" : "Ligar o chip"}</button>}</div>}
     <Tabs value={tab} onChange={setTab} opts={[["conv", "Conversas"], ["grupos", "Grupos"], ...(cfg ? [["conexao", "Conexão"], ["ajustes", "IA e horários"]] as [string, string][] : [])]} />
@@ -55,20 +56,21 @@ function Grupos() {
 }
 
 function Conexao({ s, reload }: { s: Row; reload: () => void }) {
-  const [img, setImg] = useState(""); const [tk, setTk] = useState(""); const [onde, setOnde] = useState("cel"); const cmd = tk && (onde === "cel" ? `curl -fsSL https://tatame-crm.pages.dev/robo/celular.sh | bash -s -- ${tk}` : `curl -fsSL https://tatame-crm.pages.dev/robo/instalar.sh | sudo bash -s -- ${tk}`); const [ask, setAsk] = useState(""); const { busy, act } = useAct();
-  useEffect(() => { if (s.qr) QR.toDataURL(s.qr, { margin: 2, width: 300 }).then(setImg); else setImg(""); }, [s.qr]);
-  const gera = async () => { setTk((await run(sb.rpc("robo_token"))) as string); reload(); };
-  return <div className="grid g2"><section className="card col"><h2>{s.status === "conectado" && s.vivo ? "Chip ligado" : s.vivo ? "Ler o código" : s.instalado ? "Robô parado" : "Esperando a instalação"}</h2>
-    {s.erro && <div className="note warn">{s.erro}</div>}
-    {s.status === "conectado" && s.vivo ? <><p><b>{s.nome || "Chip da academia"}</b><br />+{s.numero}</p><p className="sub">Hoje: {pl(s.hoje, "mensagem enviada", "mensagens enviadas")}. Na fila: {s.fila}.</p><button className="btn" style={{ alignSelf: "start" }} onClick={() => setAsk("sair")}>Desconectar o chip</button></>
-      : s.vivo ? (img ? <><img src={img} alt="Código para ligar o WhatsApp" width={300} height={300} style={{ background: "#fff", maxWidth: "100%" }} /><ol style={{ paddingLeft: 20 }}><li>No celular do chip, abra o WhatsApp.</li><li>Toque em Configurações e depois em Dispositivos conectados.</li><li>Toque em Conectar dispositivo e aponte para este código.</li></ol></> : <p className="sub">Preparando o código. Leva alguns segundos.</p>)
-      : <p className="sub">{s.instalado ? `O aparelho não responde desde ${fdt(s.visto_em)}. Confira se está ligado e com internet. No celular, abra o Termux para religar.` : "Depois que a instalação terminar, o código para ler com o WhatsApp do chip aparece aqui sozinho."}</p>}</section>
-    <section className="card col"><h2>Instalar o robô</h2><Seg value={onde} onChange={setOnde} opts={[["cel", "Celular Android (grátis)"], ["srv", "Servidor"]]} />
-      {onde === "cel" ? <ol style={{ paddingLeft: 20, margin: 0 }}><li>Use o próprio celular do chip, na tomada e no Wi-Fi.</li><li>Instale o Termux pelo site <a href="https://f-droid.org/packages/com.termux/" target="_blank" rel="noreferrer">f-droid.org</a>. O da Play Store é outra versão.</li><li>Nas configurações do Android, em Apps, Termux, Bateria, escolha "Sem restrições".</li><li>Abra o CRM neste celular, gere o comando, copie, cole no Termux e aperte Enter.</li><li>Abra esta tela em outro aparelho para ler o código com o WhatsApp do chip.</li></ol> : <p className="sub">Use um servidor pequeno (VPS) ou um computador ligado o dia todo, com Ubuntu 24.04. Abra o terminal, cole o comando e aperte Enter.</p>}
-      {cmd ? <><code style={{ wordBreak: "break-all", background: "var(--s3)", padding: 12, fontSize: 14 }}>{cmd}</code><button className="btn pri" style={{ alignSelf: "start" }} onClick={() => act(() => navigator.clipboard.writeText(cmd), "Comando copiado.")}><Copy size={17} />Copiar comando</button><p className="sub">O comando tem a senha do robô. Não mostre para ninguém. Ele aparece só agora; se perder, gere outro.</p></>
-        : <button className="btn pri" style={{ alignSelf: "start" }} disabled={busy} onClick={() => (s.instalado ? setAsk("token") : act(gera))}>Gerar comando</button>}</section>
-    {ask === "sair" && <Confirm title="Desconectar o chip?" text="Os avisos param até você ler o código de novo." action="Desconectar" onClose={() => setAsk("")} onYes={async () => { await run(sb.rpc("robo_desconectar")); reload(); }} />}
-    {ask === "token" && <Confirm title="Gerar outro comando?" text="O robô instalado para de funcionar até você rodar o comando novo no aparelho." action="Gerar comando" onClose={() => setAsk("")} onYes={gera} />}</div>;
+  const [img, setImg] = useState(""); const [jeito, setJeito] = useState("cam"); const [f, set] = useState<Row>({ fone: "" }); const [ask, setAsk] = useState(""); const { busy, act } = useAct();
+  const letras = /^[A-Z0-9]{8}$/.test(s.qr ?? "") ? `${s.qr.slice(0, 4)}-${s.qr.slice(4)}` : "", ligado = s.status === "conectado" && s.vivo, lendo = s.nuvem ? s.pareando : s.vivo && !ligado;
+  useEffect(() => { if (s.qr && !letras) QR.toDataURL(s.qr, { margin: 2, width: 300 }).then(setImg); else setImg(""); }, [s.qr, letras]);
+  const conecta = () => act(async () => { if (jeito === "num") checkTel(f.fone); await run(sb.rpc("robo_conectar", { p_fone: jeito === "num" ? f.fone : null })); reload(); });
+  return <div className="col" style={{ maxWidth: 640, gap: 24 }}><section className="card col"><h2>{ligado ? "Chip ligado" : lendo ? (letras ? "Digite o código" : "Leia o código") : s.status === "conectado" ? "Robô parado" : "Conectar o chip"}</h2>
+    {s.erro && <div className="note warn">{s.erro}</div>}{s.cheio && <div className="note warn">O WhatsApp chegou ao limite de uso do dia e volta sozinho depois. O CRM continua funcionando.</div>}
+    {ligado ? <><p><b>{s.nome || "Chip da academia"}</b><br />+{s.numero}</p><p className="sub">Hoje: {pl(s.hoje, "mensagem enviada", "mensagens enviadas")}. Na fila: {s.fila}.</p><p className="sub">O celular do chip pode ficar guardado. Abra o WhatsApp nele uma vez por semana, para a conexão não vencer.</p><button className="btn" style={{ alignSelf: "start" }} onClick={() => setAsk("sair")}>Desconectar o chip</button></>
+      : lendo ? (letras ? <><p style={{ fontSize: 34, fontWeight: 700, letterSpacing: 3, margin: 0 }}>{letras}</p><ol style={{ paddingLeft: 20, margin: 0 }}><li>No celular do chip, abra o WhatsApp.</li><li>Toque em Configurações, Dispositivos conectados, Conectar dispositivo.</li><li>Toque em "Conectar com número de telefone" e digite este código.</li></ol><p className="sub">Se o código mudar na tela, use o novo.</p></>
+        : img ? <><img src={img} alt="Código para ligar o WhatsApp" width={300} height={300} style={{ background: "#fff", maxWidth: "100%" }} /><ol style={{ paddingLeft: 20, margin: 0 }}><li>No celular do chip, abra o WhatsApp.</li><li>Toque em Configurações e depois em Dispositivos conectados.</li><li>Toque em Conectar dispositivo e aponte para este código.</li></ol></> : <p className="sub">Preparando o código. Pode levar até 1 minuto.</p>)
+      : s.status === "conectado" ? <p className="sub">O robô não responde desde {fdt(s.visto_em)}. {s.nuvem ? "Ele tenta voltar sozinho a cada minuto. Se não voltar, conecte de novo." : "Confira se o aparelho está ligado e com internet."}</p> : null}
+    {!ligado && !lendo && <><p className="sub">Funciona com qualquer celular, iPhone ou Android. O robô roda na nuvem do CRM, sem custo e sem aparelho ligado. Use um chip separado, nunca o número principal da academia.</p>
+      <Seg value={jeito} onChange={setJeito} opts={[["cam", "Ler com a câmera"], ["num", "Digitar um código"]]} />
+      {jeito === "num" ? <Tel o={f} set={set} k="fone" label="Número do chip" hint="Use esta opção quando o CRM e o WhatsApp do chip estão no mesmo celular." /> : <p className="sub">Abra esta tela em outro aparelho e aponte o celular do chip para ela.</p>}
+      <button className="btn pri" style={{ alignSelf: "start" }} disabled={busy || (jeito === "num" && !f.fone)} onClick={conecta}>Conectar o chip</button></>}</section>
+    {ask === "sair" && <Confirm title="Desconectar o chip?" text="Os avisos param até você conectar de novo." action="Desconectar" onClose={() => setAsk("")} onYes={async () => { await run(sb.rpc("robo_desconectar")); reload(); }} />}</div>;
 }
 
 function Ajustes() {
