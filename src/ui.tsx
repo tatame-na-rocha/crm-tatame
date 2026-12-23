@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { X, Inbox } from "lucide-react";
-import { errMsg, photoUrl, type Row } from "./lib";
+import { errMsg, photoUrl, today, type Row } from "./lib";
 import { maskTel, telErr } from "./tel";
 
 const ToastCtx = createContext<(m: string, bad?: boolean) => void>(() => {});
@@ -60,10 +60,18 @@ export function Avatar({ name, path, size = 40 }: { name: string; path?: string 
   return u ? <img className="av" src={u} alt="" style={st} /> : <span className="av" style={st} aria-hidden>{name.split(" ").filter(Boolean).map((p) => p[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join("").toUpperCase()}</span>;
 }
 /** a faixa desenhada: cor, listra central (infantil) e os graus na ponteira */
-export const Belt = ({ color, stripe, degree = 0, lg, name }: { color: string; stripe?: string | null; degree?: number; lg?: boolean; name?: string }) => {
-  const black = color.toLowerCase() === "#1a1a1a";
-  return <span className={"belt" + (lg ? " lg" : "")} role="img" aria-label={`Faixa ${name ?? ""}, ${degree} grau${degree === 1 ? "" : "s"}`} title={`${name ?? ""} · ${degree} grau${degree === 1 ? "" : "s"}`}><i style={{ background: color }}>{stripe && !black && <s style={{ background: stripe }} />}</i><u style={black ? { background: stripe ?? "#c22a2a" } : undefined}>{Array.from({ length: degree }, (_, i) => <b key={i} />)}</u></span>;
+export const Belt = ({ color, stripe, degree = 0, lg, name, tip }: { color: string; stripe?: string | null; degree?: number; lg?: boolean; name?: string; tip?: boolean }) => {
+  const black = color.toLowerCase() === "#1a1a1a", fec = black && !!tip, t = `${degree} grau${degree === 1 ? "" : "s"}${fec ? ", ponteira fechada" : ""}`;
+  return <span className={"belt" + (lg ? " lg" : "")} role="img" aria-label={`Faixa ${name ?? ""}, ${t}`} title={`${name ?? ""} · ${t}`}><i style={{ background: color }}>{stripe && !black && <s style={{ background: stripe }} />}</i><u className={fec ? "fec" : ""} style={black ? { background: stripe ?? "#c22a2a" } : undefined}>{Array.from({ length: degree }, (_, i) => <b key={i} />)}</u></span>;
 };
+/** uma data para cada grau da faixa atual, em ordem */
+export function Graus({ o, set, all }: { o: Row; set: (r: Row) => void; all?: boolean }) {
+  const n = Number(o.degree) || 0, ds: string[] = Array.from({ length: n }, (_, i) => o.degree_dates?.[i] ?? "");
+  return <>{ds.map((d, i) => <Field key={i} label={`Quando recebeu o ${i + 1}º grau`} hint={!all && i < n - 1 ? "Se souber" : undefined}><input type="date" value={d} required={all || i === n - 1} min={ds.slice(0, i).filter(Boolean).pop() || o.belt_date || undefined} max={today()} onChange={(e) => set({ ...o, degree_dates: ds.map((x, k) => (k === i ? e.target.value : x)) })} /></Field>)}</>;
+}
+
+/** só existe na faixa preta */
+export const Ponteira = ({ o, set }: { o: Row; set: (r: Row) => void }) => (o.belt === "preta" ? <label className="ck"><input type="checkbox" checked={!!o.closed_tip} onChange={(e) => set({ ...o, closed_tip: e.target.checked })} />Ponteira fechada</label> : null);
 export const Status = ({ s }: { s: string }) => { const m: Record<string, [string, string]> = { pago: ["good", "Pago"], aberto: ["mut", "Em aberto"], atrasado: ["bad", "Atrasado"], informado: ["warn", "Conferir"], cancelado: ["mut", "Cancelado"], ativo: ["good", "Ativo"], pendente: ["warn", "Pendente"], trancado: ["mut", "Trancado"], inativo: ["mut", "Inativo"], assinado: ["good", "Assinado"], enviado: ["good", "Enviado"], enviando: ["info", "Enviando"], erro: ["bad", "Falhou"], novo: ["warn", "Novo"], contatado: ["info", "Em conversa"], agendado: ["info", "Aula marcada"], compareceu: ["info", "Compareceu"], matriculado: ["good", "Matriculado"], perdido: ["mut", "Não seguiu"] }; const [c, l] = m[s] ?? ["mut", s]; return <span className={"tag " + c}>{l}</span>; };
 
 /** colunas com uma ou duas séries, dica ao passar o mouse e tabela para leitor de tela */

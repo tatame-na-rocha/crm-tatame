@@ -34,6 +34,8 @@ Para a equipe, o proprietário aparece nas telas como um aluno comum. Só ele v�
 
 A pessoa pode entrar com um usuário simples e a senha provisória. No primeiro acesso ela é obrigada a informar nome completo, celular, nascimento, faixa, e-mail e uma senha nova. Até lá, o banco não mostra nada para essa conta.
 
+Todo professor que não é sênior também tem ficha de aluno, criada junto com a conta. A equipe marca a presença dele como a de qualquer aluno, mas só o professor sênior muda a faixa. Na faixa preta dá para informar os graus e a ponteira fechada.
+
 ### Quem já treinava aqui antes do sistema
 
 No cadastro, a pessoa escolhe **Já sou aluno da academia** e informa faixa, graus, datas, desde quando treina e quantas aulas faz por semana. Na ficha do aluno, **Editar faixa, tempo e frequência** corrige tudo isso a qualquer momento. As aulas de antes do sistema são estimadas (semanas x aulas por semana), aparecem marcadas como estimadas e entram na conta da próxima graduação junto com as presenças registradas.

@@ -43,14 +43,15 @@ Deno.serve(async (req) => {
     const anos = (Date.now() - Date.parse(nasc)) / 31557600000;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(nasc) || !(anos >= 14 && anos < 100)) return json({ error: "Confira a data de nascimento." }, 400);
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email) || email.endsWith("@" + LOGIN_DOM)) return json({ error: "Escreva o seu e-mail de verdade." }, 400);
-    const { data: st } = await admin.from("staff").select("id,teaches").eq("user_id", user.id).maybeSingle();
-    if (st?.teaches && !(await admin.from("belt_rules").select("id").eq("id", String(b.belt ?? "")).maybeSingle()).data) return json({ error: "Escolha a sua faixa." }, 400);
+    // a mensagem de erro das regras do banco (faixa, graus e datas) já vem pronta para a pessoa
+    const dados = { name: nome, phone: tel, email, birth_date: nasc, belt: b.belt, degree: b.degree, closed_tip: b.closed_tip, degree_dates: b.degree_dates ?? [], belt_date: b.belt_date, started_on: b.started_on, enrolled_at: b.enrolled_at };
     const igual = await createClient(url, PUB, { auth: { persistSession: false } }).auth.signInWithPassword({ email: user.email!, password: senha });
     if (igual.data.session) return json({ error: "Crie uma senha diferente da provisória." }, 400);
+    const { error: e1 } = await admin.rpc("complete_staff", { p_user: user.id, p: dados });
+    if (e1) return json({ error: e1.code === "P0001" ? e1.message : "Confira os dados e as datas." }, 400);
     const { error } = await admin.auth.admin.updateUserById(user.id, { email, password: senha, email_confirm: true });
     if (error) return json({ error: /already|registered/i.test(error.message) ? "Já existe uma conta com este e-mail. Use outro ou fale com a academia." : /email/i.test(error.message) ? "Confira o e-mail." : "Não foi possível salvar. Tente outra senha." }, 400);
-    const e1 = st && (await admin.from("staff").update({ full_name: nome, phone: tel, email, birth_date: nasc, ...(st.teaches ? { belt: b.belt } : {}) }).eq("id", st.id)).error;
-    const e2 = e1 || (await admin.from("profiles").update({ full_name: nome, phone: tel, email, must_complete: false }).eq("id", user.id)).error;
+    const e2 = (await admin.from("profiles").update({ full_name: nome, phone: tel, email, must_complete: false }).eq("id", user.id)).error;
     return e2 ? json({ error: "O e-mail e a senha novos já valem, mas os dados não foram salvos. Entre com eles e tente de novo." }, 500) : json({ ok: true });
   }
 
