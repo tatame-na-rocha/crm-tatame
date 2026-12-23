@@ -214,6 +214,8 @@ declare st public.staff; b public.belt_rules; dg int := coalesce(nullif(p->>'deg
   if b.id is null or dg < 0 or dg > b.max_degree then raise exception 'Confira a faixa e os graus.'; end if;
   sid := private.teacher_student(p_user);
   if sid is null then update public.staff set belt = b.id, degree = dg, closed_tip = coalesce((p->>'closed_tip')::boolean, false) where id = st.id; return; end if;
+  perform private.degree_dates(p, dg, nullif(p->>'belt_date','')::date, true); -- todas as datas são obrigatórias
+  if nullif(p->>'started_on','') is null then raise exception 'Informe quando começou no jiu-jitsu.'; end if;
   update public.students set full_name = p->>'name', phone = p->>'phone', email = p->>'email', birth_date = (p->>'birth_date')::date where id = sid;
   perform private.apply_progress(sid, p || jsonb_build_object('closed_tip', coalesce((p->>'closed_tip')::boolean, false)));
 end $$;
