@@ -1,0 +1,9 @@
+{
+  "name": "robo-whatsapp-tatame",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "robo.mjs",
+  "engines": { "node": ">=20" },
+  "dependencies": { "baileys": "7.3.0", "pino": "9.14.0" }
+}

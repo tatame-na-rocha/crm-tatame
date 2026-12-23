@@ -64,6 +64,14 @@ No painel do Supabase, em Edge Functions > Secrets, cadastre:
 
 Cada plano pode ter idade mínima e máxima. O aluno vê o valor ao se cadastrar e, quando é aprovado, entra sozinho no plano da idade dele, com o vencimento definido em Financeiro > Pix e lembretes. O financeiro recebe um aviso para ajustar bolsa ou desconto. Quem faz aniversário e sai da faixa aparece no Financeiro para trocar de plano: a troca nunca é automática.
 
+### WhatsApp da academia
+
+O robô (`public/robo/`) roda num servidor pequeno com Ubuntu, ligado a um chip separado pelo código de "Dispositivos conectados". Ele busca as mensagens no CRM, entrega no grupo e no privado e devolve o que chega; a função `whatsapp` guarda a conversa e responde com IA. Não é a API oficial: o WhatsApp pode bloquear o número, por isso nunca use o número principal.
+
+Para instalar: WhatsApp > Conexão > Gerar comando, cole no terminal do servidor e leia o código com o celular do chip. O servidor guarda só o token do robô e a sessão do chip, em `/opt/robo-tatame`, e se atualiza sozinho de madrugada a partir do site do CRM. Para ver o que ele está fazendo: `journalctl -u robo-tatame -f`.
+
+Cobrança nunca vai para grupo (regra no banco). A IA não recebe valores devidos nem Pix: quando alguém pergunta, o banco manda a mensagem de cobrança só para o número cadastrado. As mensagens ficam guardadas por 180 dias.
+
 ### Taxa de graduação
 
 Em Financeiro > Taxa de faixa ficam os valores por faixa e por grau, quem está perto de graduar, os isentos e as taxas pagas. A cobrança usa o mesmo Pix, lembretes e comprovante da mensalidade. Isentar não avisa o aluno e pode virar cobrança depois. A opção de cobrar sozinho quando o aluno está perto vem desligada, para não estragar surpresa. Só quem tem acesso ao financeiro vê isso; quando um professor sem esse acesso gradua alguém, o financeiro recebe um aviso.

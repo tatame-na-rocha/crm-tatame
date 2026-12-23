@@ -1,16 +1,16 @@
 import { useEffect, useState, type ComponentType } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation, Link } from "react-router-dom";
-import { Bell, Bot, Cake, CalendarDays, ChartColumn, FileSignature, Globe, House, KeyRound, LogOut, Medal, Menu, MessageSquare, ScanFace, Settings, UserRound, Users, UsersRound, Wallet, Banknote, CreditCard } from "lucide-react";
+import { Bell, Bot, Cake, CalendarDays, ChartColumn, FileSignature, Globe, House, KeyRound, LogOut, Medal, Menu, MessageCircle, MessageSquare, ScanFace, Settings, UserRound, Users, UsersRound, Wallet, Banknote, CreditCard } from "lucide-react";
 import { useAuth, MyAccount } from "./auth";
 import { sb, fdt, run, useQ, ROLES } from "./lib";
 import { Avatar, Empty, Modal, Q } from "./ui";
 import Painel from "./staff/Painel"; import Alunos from "./staff/Alunos"; import Aluno from "./staff/Aluno"; import Presenca from "./staff/Presenca"; import Turmas from "./staff/Turmas"; import Graduacao from "./staff/Graduacao"; import Calendario from "./staff/Calendario";
-import Avisos from "./staff/Avisos"; import Aniversarios from "./staff/Aniversarios"; import Documentos from "./staff/Documentos"; import Site from "./staff/Site"; import Financeiro from "./staff/Financeiro"; import Relatorio from "./staff/Relatorio"; import Salarios from "./staff/Salarios"; import Acessos from "./staff/Acessos"; import IA from "./staff/IA"; import Config from "./staff/Config";
+import Avisos from "./staff/Avisos"; import WhatsApp from "./staff/WhatsApp"; import Aniversarios from "./staff/Aniversarios"; import Documentos from "./staff/Documentos"; import Site from "./staff/Site"; import Financeiro from "./staff/Financeiro"; import Relatorio from "./staff/Relatorio"; import Salarios from "./staff/Salarios"; import Acessos from "./staff/Acessos"; import IA from "./staff/IA"; import Config from "./staff/Config";
 import { Inicio, Pagamentos, MeusDocs, Perfil, Agenda, AlunoCtx } from "./aluno/Aluno";
 
 type N = [string, string, ComponentType<{ size?: number }>, string?];
 const STAFF: (N | null)[] = [["/", "Painel", House], ["/presenca", "Presença", ScanFace, "presenca"], ["/alunos", "Alunos", Users, "alunos"], ["/graduacao", "Graduação", Medal, "graduacao"], ["/turmas", "Turmas", UsersRound, "turmas"], ["/calendario", "Calendário", CalendarDays, "calendario"], null,
-  ["/avisos", "Avisos e mensagens", MessageSquare, "avisos"], ["/aniversarios", "Aniversariantes", Cake, "alunos"], ["/documentos", "Documentos", FileSignature, "documentos"], ["/site", "Site e contatos", Globe, "site"], null,
+  ["/avisos", "Avisos e mensagens", MessageSquare, "avisos"], ["/whatsapp", "WhatsApp", MessageCircle, "avisos"], ["/aniversarios", "Aniversariantes", Cake, "alunos"], ["/documentos", "Documentos", FileSignature, "documentos"], ["/site", "Site e contatos", Globe, "site"], null,
   ["/financeiro", "Financeiro", Wallet, "financeiro"], ["/relatorio", "Relatório financeiro", ChartColumn, "financeiro"], ["/salarios", "Salários", Banknote], null, ["/ia", "Assistente IA", Bot], ["/acessos", "Acessos", KeyRound, "acessos"], ["/config", "Configurações", Settings, "config"]];
 const ALUNO: (N | null)[] = [["/", "Início", House], ["/meu/pagamentos", "Pagamentos", CreditCard], ["/meu/documentos", "Documentos", FileSignature], ["/meu/agenda", "Aulas e avisos", CalendarDays], ["/meu/perfil", "Perfil e rosto", UserRound]];
 
@@ -25,7 +25,7 @@ export default function App() {
   const trocar = () => { const m = team ? "aluno" : ""; localStorage.setItem("modo", m); setModo(m); setOpen(false); location.hash = "#/"; };
   const body = team ? <Routes>
     <Route path="/" element={<Painel />} /><Route path="/presenca" element={guard("presenca", <Presenca />)} /><Route path="/alunos" element={guard("alunos", <Alunos />)} /><Route path="/alunos/:id" element={guard("alunos", <Aluno />)} /><Route path="/graduacao" element={guard("graduacao", <Graduacao />)} /><Route path="/turmas" element={guard("turmas", <Turmas />)} /><Route path="/calendario" element={guard("calendario", <Calendario />)} />
-    <Route path="/avisos" element={guard("avisos", <Avisos />)} /><Route path="/aniversarios" element={guard("alunos", <Aniversarios />)} /><Route path="/documentos" element={guard("documentos", <Documentos />)} /><Route path="/site" element={guard("site", <Site />)} /><Route path="/financeiro" element={guard("financeiro", <Financeiro />)} /><Route path="/relatorio" element={guard("financeiro", <Relatorio />)} /><Route path="/salarios" element={guard(null, <Salarios />)} />
+    <Route path="/avisos" element={guard("avisos", <Avisos />)} /><Route path="/whatsapp" element={guard("avisos", <WhatsApp />)} /><Route path="/aniversarios" element={guard("alunos", <Aniversarios />)} /><Route path="/documentos" element={guard("documentos", <Documentos />)} /><Route path="/site" element={guard("site", <Site />)} /><Route path="/financeiro" element={guard("financeiro", <Financeiro />)} /><Route path="/relatorio" element={guard("financeiro", <Relatorio />)} /><Route path="/salarios" element={guard(null, <Salarios />)} />
     <Route path="/ia" element={guard(null, <IA />)} /><Route path="/acessos" element={guard("acessos", <Acessos />)} /><Route path="/config" element={guard("config", <Config />)} /><Route path="*" element={<Navigate to="/" replace />} /></Routes>
     : <AlunoCtx onOpen={setAberta}><Routes><Route path="/" element={<Inicio />} /><Route path="/meu/pagamentos" element={<Pagamentos />} /><Route path="/meu/documentos" element={<MeusDocs />} /><Route path="/meu/agenda" element={<Agenda />} /><Route path="/meu/perfil" element={<Perfil />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></AlunoCtx>;
   return <div className="app">
