@@ -18,7 +18,7 @@ export default function WhatsApp() {
   return <><Head title="WhatsApp" sub="O chip da academia manda os avisos no grupo e no privado, e a IA responde quem escreve.">{tag}</Head>
     {s && tab !== "conexao" && (!s.vivo || s.status !== "conectado") && <div className="note warn row sp" style={{ marginBottom: 16 }}><span>{s.instalado ? "O WhatsApp está fora do ar. As mensagens esperam na fila por até 2 dias." : "O chip ainda não foi ligado ao CRM."}</span>{cfg && <button className="btn sm" onClick={() => setTab("conexao")}>{s.instalado ? "Ver conexão" : "Ligar o chip"}</button>}</div>}
     <Tabs value={tab} onChange={setTab} opts={[["conv", "Conversas"], ["grupos", "Grupos"], ...(cfg ? [["conexao", "Conexão"], ["ajustes", "IA e horários"]] as [string, string][] : [])]} />
-    {tab === "conv" ? <Conversas /> : tab === "grupos" ? <Grupos /> : tab === "ajustes" && cfg ? <Ajustes /> : cfg ? <Q q={st}>{(d) => <Conexao s={d} reload={st.reload} />}</Q> : null}</>;
+    {tab === "conv" ? <Conversas /> : tab === "grupos" ? <Grupos /> : tab === "ajustes" && cfg ? <Ajustes /> : cfg ? <Q q={st}>{(d) => <Conexao s={d} reload={st.reload} grupos={() => setTab("grupos")} />}</Q> : null}</>;
 }
 
 function Conversas() {
@@ -55,20 +55,20 @@ function Grupos() {
     <p className="sub" style={{ marginTop: 16 }}>Para mandar um aviso na hora, use <Link to="/avisos">Avisos e mensagens</Link> e marque "Grupo do WhatsApp".</p></> : <Empty>Nenhum grupo encontrado. Coloque o chip nos grupos da academia. Eles aparecem aqui em até 1 hora.</Empty>}</Q>;
 }
 
-function Conexao({ s, reload }: { s: Row; reload: () => void }) {
-  const [img, setImg] = useState(""); const [jeito, setJeito] = useState("cam"); const [f, set] = useState<Row>({ fone: "" }); const [ask, setAsk] = useState(""); const { busy, act } = useAct();
+function Conexao({ s, reload, grupos }: { s: Row; reload: () => void; grupos: () => void }) {
+  const [img, setImg] = useState(""); const [jeito, setJeito] = useState("num"); const [f, set] = useState<Row>({ fone: "" }); const [ask, setAsk] = useState(""); const { busy, act } = useAct();
   const letras = /^[A-Z0-9]{8}$/.test(s.qr ?? "") ? `${s.qr.slice(0, 4)}-${s.qr.slice(4)}` : "", ligado = s.status === "conectado" && s.vivo, lendo = s.nuvem ? s.pareando : s.vivo && !ligado;
   useEffect(() => { if (s.qr && !letras) QR.toDataURL(s.qr, { margin: 2, width: 300 }).then(setImg); else setImg(""); }, [s.qr, letras]);
   const conecta = () => act(async () => { if (jeito === "num") checkTel(f.fone); await run(sb.rpc("robo_conectar", { p_fone: jeito === "num" ? f.fone : null })); reload(); });
   return <div className="col" style={{ maxWidth: 640, gap: 24 }}><section className="card col"><h2>{ligado ? "Chip ligado" : lendo ? (letras ? "Digite o código" : "Leia o código") : s.status === "conectado" ? "Robô parado" : "Conectar o chip"}</h2>
     {s.erro && <div className="note warn">{s.erro}</div>}{s.cheio && <div className="note warn">O WhatsApp chegou ao limite de uso do dia e volta sozinho depois. O CRM continua funcionando.</div>}
-    {ligado ? <><p><b>{s.nome || "Chip da academia"}</b><br />+{s.numero}</p><p className="sub">Hoje: {pl(s.hoje, "mensagem enviada", "mensagens enviadas")}. Na fila: {s.fila}.</p><p className="sub">O celular do chip pode ficar guardado. Abra o WhatsApp nele uma vez por semana, para a conexão não vencer.</p><button className="btn" style={{ alignSelf: "start" }} onClick={() => setAsk("sair")}>Desconectar o chip</button></>
+    {ligado ? <><p><b>{s.nome || "Chip da academia"}</b><br />+{s.numero}</p><p className="sub">Hoje: {pl(s.hoje, "mensagem enviada", "mensagens enviadas")}. Na fila: {s.fila}.</p><p className="sub">O celular do chip pode ficar guardado. Abra o WhatsApp nele uma vez por semana, para a conexão não vencer.</p><div className="row"><button className="btn pri" onClick={grupos}>Escolher os grupos</button><button className="btn" onClick={() => setAsk("sair")}>Desconectar o chip</button></div></>
       : lendo ? (letras ? <><p style={{ fontSize: 34, fontWeight: 700, letterSpacing: 3, margin: 0 }}>{letras}</p><ol style={{ paddingLeft: 20, margin: 0 }}><li>No celular do chip, abra o WhatsApp.</li><li>Toque em Configurações, Dispositivos conectados, Conectar dispositivo.</li><li>Toque em "Conectar com número de telefone" e digite este código.</li></ol><p className="sub">Se o código mudar na tela, use o novo.</p></>
         : img ? <><img src={img} alt="Código para ligar o WhatsApp" width={300} height={300} style={{ background: "#fff", maxWidth: "100%" }} /><ol style={{ paddingLeft: 20, margin: 0 }}><li>No celular do chip, abra o WhatsApp.</li><li>Toque em Configurações e depois em Dispositivos conectados.</li><li>Toque em Conectar dispositivo e aponte para este código.</li></ol></> : <p className="sub">Preparando o código. Pode levar até 1 minuto.</p>)
       : s.status === "conectado" ? <p className="sub">O robô não responde desde {fdt(s.visto_em)}. {s.nuvem ? "Ele tenta voltar sozinho a cada minuto. Se não voltar, conecte de novo." : "Confira se o aparelho está ligado e com internet."}</p> : null}
     {!ligado && !lendo && <><p className="sub">Funciona com qualquer celular, iPhone ou Android. O robô roda na nuvem do CRM, sem custo e sem aparelho ligado. Use um chip separado, nunca o número principal da academia.</p>
-      <Seg value={jeito} onChange={setJeito} opts={[["cam", "Ler com a câmera"], ["num", "Digitar um código"]]} />
-      {jeito === "num" ? <Tel o={f} set={set} k="fone" label="Número do chip" hint="Use esta opção quando o CRM e o WhatsApp do chip estão no mesmo celular." /> : <p className="sub">Abra esta tela em outro aparelho e aponte o celular do chip para ela.</p>}
+      <Seg value={jeito} onChange={setJeito} opts={[["num", "Cadastrar o número"], ["cam", "Ler com a câmera"]]} />
+      {jeito === "num" ? <Tel o={f} set={set} k="fone" label="Número do chip" hint="O WhatsApp já precisa estar ativo neste número. Vai aparecer um código de 8 letras para digitar nele." /> : <p className="sub">Abra esta tela em outro aparelho e aponte o celular do chip para ela.</p>}
       <button className="btn pri" style={{ alignSelf: "start" }} disabled={busy || (jeito === "num" && !f.fone)} onClick={conecta}>Conectar o chip</button></>}</section>
     {ask === "sair" && <Confirm title="Desconectar o chip?" text="Os avisos param até você conectar de novo." action="Desconectar" onClose={() => setAsk("")} onYes={async () => { await run(sb.rpc("robo_desconectar")); reload(); }} />}</div>;
 }
