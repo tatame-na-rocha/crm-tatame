@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowUp, Copy } from "lucide-react";
 import QR from "qrcode";
 import { useAuth } from "../auth";
 import { fdt, pl, run, sb, useQ, type Row } from "../lib";
-import { Confirm, Empty, Field, Head, In, Q, Tabs, useAct } from "../ui";
+import { Confirm, Empty, Field, Head, In, Q, Seg, Tabs, useAct } from "../ui";
 
 const pausada = (c: Row) => !c.ia || (c.ia_volta_em && new Date(c.ia_volta_em) > new Date());
 /** repete a consulta enquanto a tela está aberta e visível */
@@ -55,19 +55,20 @@ function Grupos() {
 }
 
 function Conexao({ s, reload }: { s: Row; reload: () => void }) {
-  const [img, setImg] = useState(""); const [cmd, setCmd] = useState(""); const [ask, setAsk] = useState(""); const { busy, act } = useAct();
+  const [img, setImg] = useState(""); const [tk, setTk] = useState(""); const [onde, setOnde] = useState("cel"); const cmd = tk && (onde === "cel" ? `curl -fsSL https://tatame-crm.pages.dev/robo/celular.sh | bash -s -- ${tk}` : `curl -fsSL https://tatame-crm.pages.dev/robo/instalar.sh | sudo bash -s -- ${tk}`); const [ask, setAsk] = useState(""); const { busy, act } = useAct();
   useEffect(() => { if (s.qr) QR.toDataURL(s.qr, { margin: 2, width: 300 }).then(setImg); else setImg(""); }, [s.qr]);
-  const gera = async () => { const t = (await run(sb.rpc("robo_token"))) as string; setCmd(`curl -fsSL https://tatame-crm.pages.dev/robo/instalar.sh | sudo bash -s -- ${t}`); reload(); };
-  return <div className="grid g2"><section className="card col"><h2>{s.status === "conectado" && s.vivo ? "Chip ligado" : s.vivo ? "Ler o código" : s.instalado ? "Robô parado" : "Esperando o servidor"}</h2>
+  const gera = async () => { setTk((await run(sb.rpc("robo_token"))) as string); reload(); };
+  return <div className="grid g2"><section className="card col"><h2>{s.status === "conectado" && s.vivo ? "Chip ligado" : s.vivo ? "Ler o código" : s.instalado ? "Robô parado" : "Esperando a instalação"}</h2>
     {s.erro && <div className="note warn">{s.erro}</div>}
     {s.status === "conectado" && s.vivo ? <><p><b>{s.nome || "Chip da academia"}</b><br />+{s.numero}</p><p className="sub">Hoje: {pl(s.hoje, "mensagem enviada", "mensagens enviadas")}. Na fila: {s.fila}.</p><button className="btn" style={{ alignSelf: "start" }} onClick={() => setAsk("sair")}>Desconectar o chip</button></>
       : s.vivo ? (img ? <><img src={img} alt="Código para ligar o WhatsApp" width={300} height={300} style={{ background: "#fff", maxWidth: "100%" }} /><ol style={{ paddingLeft: 20 }}><li>No celular do chip, abra o WhatsApp.</li><li>Toque em Configurações e depois em Dispositivos conectados.</li><li>Toque em Conectar dispositivo e aponte para este código.</li></ol></> : <p className="sub">Preparando o código. Leva alguns segundos.</p>)
-      : <p className="sub">{s.instalado ? `O servidor não responde desde ${fdt(s.visto_em)}. Confira se ele está ligado e pago.` : "Depois que o comando ao lado terminar, o código para ler com o celular aparece aqui sozinho."}</p>}</section>
-    <section className="card col"><h2>Instalar no servidor</h2><p className="sub">O robô precisa de um computador ligado o dia todo. Use um servidor pequeno (VPS) com Ubuntu 24.04. Abra o terminal dele, cole o comando e aperte Enter.</p>
+      : <p className="sub">{s.instalado ? `O aparelho não responde desde ${fdt(s.visto_em)}. Confira se está ligado e com internet. No celular, abra o Termux para religar.` : "Depois que a instalação terminar, o código para ler com o WhatsApp do chip aparece aqui sozinho."}</p>}</section>
+    <section className="card col"><h2>Instalar o robô</h2><Seg value={onde} onChange={setOnde} opts={[["cel", "Celular Android (grátis)"], ["srv", "Servidor"]]} />
+      {onde === "cel" ? <ol style={{ paddingLeft: 20, margin: 0 }}><li>Use o próprio celular do chip, na tomada e no Wi-Fi.</li><li>Instale o Termux pelo site <a href="https://f-droid.org/packages/com.termux/" target="_blank" rel="noreferrer">f-droid.org</a>. O da Play Store é outra versão.</li><li>Nas configurações do Android, em Apps, Termux, Bateria, escolha "Sem restrições".</li><li>Abra o CRM neste celular, gere o comando, copie, cole no Termux e aperte Enter.</li><li>Abra esta tela em outro aparelho para ler o código com o WhatsApp do chip.</li></ol> : <p className="sub">Use um servidor pequeno (VPS) ou um computador ligado o dia todo, com Ubuntu 24.04. Abra o terminal, cole o comando e aperte Enter.</p>}
       {cmd ? <><code style={{ wordBreak: "break-all", background: "var(--s3)", padding: 12, fontSize: 14 }}>{cmd}</code><button className="btn pri" style={{ alignSelf: "start" }} onClick={() => act(() => navigator.clipboard.writeText(cmd), "Comando copiado.")}><Copy size={17} />Copiar comando</button><p className="sub">O comando tem a senha do robô. Não mostre para ninguém. Ele aparece só agora; se perder, gere outro.</p></>
         : <button className="btn pri" style={{ alignSelf: "start" }} disabled={busy} onClick={() => (s.instalado ? setAsk("token") : act(gera))}>Gerar comando</button>}</section>
     {ask === "sair" && <Confirm title="Desconectar o chip?" text="Os avisos param até você ler o código de novo." action="Desconectar" onClose={() => setAsk("")} onYes={async () => { await run(sb.rpc("robo_desconectar")); reload(); }} />}
-    {ask === "token" && <Confirm title="Gerar outro comando?" text="O robô instalado para de funcionar até você rodar o comando novo no servidor." action="Gerar comando" onClose={() => setAsk("")} onYes={gera} />}</div>;
+    {ask === "token" && <Confirm title="Gerar outro comando?" text="O robô instalado para de funcionar até você rodar o comando novo no aparelho." action="Gerar comando" onClose={() => setAsk("")} onYes={gera} />}</div>;
 }
 
 function Ajustes() {

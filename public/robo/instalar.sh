@@ -1,6 +1,7 @@
 #!/bin/bash
 # Instala o robô do WhatsApp num servidor Ubuntu ou Debian. O comando completo, com o token, está em WhatsApp, Conexão, no CRM.
 # Rodar de novo atualiza e troca o token, sem perder a conexão do chip.
+{ # as chaves fazem o bash ler o arquivo inteiro antes de começar
 set -euo pipefail
 ORIGEM="${ORIGEM:-https://tatame-crm.pages.dev/robo}"; PASTA=/opt/robo-tatame; TOKEN="${1:-}"; NODE=v22.24.0
 [ "$(id -u)" = 0 ] || { echo "Entre como root ou ponha sudo na frente do comando."; exit 1; }
@@ -68,3 +69,5 @@ WantedBy=timers.target
 U
 systemctl daemon-reload; systemctl enable -q --now robo-tatame-atualizar.timer; systemctl enable -q robo-tatame; systemctl restart robo-tatame
 echo; echo "Pronto! Volte ao CRM, em WhatsApp, Conexão, e leia o código com o celular do chip."
+exit 0
+}

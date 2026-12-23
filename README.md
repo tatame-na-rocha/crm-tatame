@@ -68,7 +68,9 @@ Cada plano pode ter idade mínima e máxima. O aluno vê o valor ao se cadastrar
 
 O robô (`public/robo/`) roda num servidor pequeno com Ubuntu, ligado a um chip separado pelo código de "Dispositivos conectados". Ele busca as mensagens no CRM, entrega no grupo e no privado e devolve o que chega; a função `whatsapp` guarda a conversa e responde com IA. Não é a API oficial: o WhatsApp pode bloquear o número, por isso nunca use o número principal.
 
-Para instalar: WhatsApp > Conexão > Gerar comando, cole no terminal do servidor e leia o código com o celular do chip. O servidor guarda só o token do robô e a sessão do chip, em `/opt/robo-tatame`, e se atualiza sozinho de madrugada a partir do site do CRM. Para ver o que ele está fazendo: `journalctl -u robo-tatame -f`.
+Também roda de graça num celular Android com Termux (`celular.sh`), no próprio aparelho do chip; aí fica em `~/robo-tatame`, com o registro em `robo.log`. Se o aparelho parar por 30 minutos, a gestão recebe um aviso.
+
+Para instalar: WhatsApp > Conexão > Gerar comando, cole no Termux ou no terminal do servidor e leia o código com o celular do chip. O servidor guarda só o token do robô e a sessão do chip, em `/opt/robo-tatame`, e se atualiza sozinho de madrugada a partir do site do CRM. Para ver o que ele está fazendo: `journalctl -u robo-tatame -f`.
 
 Cobrança nunca vai para grupo (regra no banco). A IA não recebe valores devidos nem Pix: quando alguém pergunta, o banco manda a mensagem de cobrança só para o número cadastrado. As mensagens ficam guardadas por 180 dias.
 
