@@ -6,7 +6,9 @@ O aplicativo é um site estático (pasta `dist`). Os dados ficam no Supabase, pr
 
 ## 1. Publicar
 
-Envie **o conteúdo** da pasta `dist` para uma pasta do seu site (por exemplo `tatamenarocha.online/crm`) ou para um subdomínio. O endereço precisa ser `https://`, senão o navegador não libera a câmera.
+O CRM está em https://tatame-crm.pages.dev (Cloudflare Pages, projeto `tatame-crm`).
+
+Para publicar uma mudança: `npm ci`, `npm run build` e `node ferramentas/publicar.mjs`, com a variável `CLOUDFLARE_API_TOKEN` (permissão Páginas > Editar). Também dá para arrastar o conteúdo da pasta `dist` no painel da Cloudflare. O endereço precisa ser `https://`, senão o navegador não libera a câmera.
 
 ## 2. Ativar a conta do dono
 
