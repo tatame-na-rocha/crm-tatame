@@ -68,7 +68,7 @@ Sem o WhatsApp oficial, as mensagens ficam na fila e a equipe envia uma a uma po
 
 ## 5. Ligar o site
 
-A pasta `site-ligado` é uma cópia do site atual com uma linha a mais no fim do `index.html` e o arquivo `assets/site.js`. Ela conta acessos e cliques no WhatsApp e registra no CRM quem preenche o formulário. Não usa cookies.
+`site-ligado/index.html` é a página publicada em tatamenarocha.online com uma linha a mais no fim, que carrega `https://tatame-crm.pages.dev/site.js` (fonte em `public/site.js`). Para ligar, troque o `index.html` em `public_html` na Hostinger por esse arquivo; o resto do site não muda. O script conta visitas e cliques no WhatsApp e registra em Site quem preenche o formulário. Não usa cookies. Mudanças em `public/site.js` valem para o site assim que o CRM é publicado, sem novo envio à Hostinger.
 
 ## Quem pode o quê
 
